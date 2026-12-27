@@ -1,0 +1,2 @@
+import { expect, it } from 'vitest'; import { drive } from './helper.ts';
+it('taking everything does not win', async () => { const wise = await drive({ seed: 3, want: 6, pick: 7, maxSpeed: 16 }), greedy = await drive({ seed: 4, want: 12, pick: 0, shortcut: false }); console.log('wise', wise.run.header.score, 'greedy', greedy.run.header.score); expect(greedy.race.collected).toBeGreaterThan(wise.race.delivered.length); expect(wise.run.header.score).toBeGreaterThan(greedy.run.header.score); }, 60000);

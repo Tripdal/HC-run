@@ -54,7 +54,7 @@ export const texts = {
   dnf: { cs: 'Do cíle dojel jen vozík', en: 'Only the cart made it' },
   screenTitle: { cs: 'Naskenuj a jeď', en: 'Scan and ride' }, screenSub: { cs: 'Bez instalace. Stačí přezdívka.', en: 'No install. Just a nickname.' }, screenBest: { cs: 'Nejlepší jízda', en: 'Best run' }, screenCrash: { cs: 'Karambol dne', en: 'Crash of the day' }, screenPodium: { cs: 'Stupně vítězů', en: 'Podium' },
   photoAvatar: { cs: 'podle fotky', en: 'from photo' },
-  av_default_m1: { cs: 'Karel', en: 'Karel' }, av_default_m2: { cs: 'Minh', en: 'Minh' }, av_default_m3: { cs: 'Děda Josef', en: 'Grandpa Josef' }, av_default_w1: { cs: 'Bára', en: 'Bára' }, av_default_w2: { cs: 'Amina', en: 'Amina' }, av_default_w3: { cs: 'Babi Jarmila', en: 'Granny Jarmila' },
+  av_player: { cs: 'Hlavní řidič', en: 'Lead driver' }, av_default_m1: { cs: 'Karel', en: 'Karel' }, av_default_m2: { cs: 'Minh', en: 'Minh' }, av_default_m3: { cs: 'Děda Josef', en: 'Grandpa Josef' }, av_default_w1: { cs: 'Bára', en: 'Bára' }, av_default_w2: { cs: 'Amina', en: 'Amina' }, av_default_w3: { cs: 'Babi Jarmila', en: 'Granny Jarmila' },
   i_microwave: { cs: 'Mikrovlnka', en: 'Microwave' }, i_crt: { cs: 'Televize po babičce', en: "Grandma's TV" }, i_tv: { cs: 'Televize', en: 'TV' }, i_washer: { cs: 'Pračka', en: 'Washing machine' }, i_fridge: { cs: 'Lednice', en: 'Fridge' }, i_fridge2: { cs: 'Americká lednice', en: 'Double fridge' }, i_sofa: { cs: 'Gauč', en: 'Sofa' }, i_chesterfield: { cs: 'Kožená pohovka', en: 'Leather sofa' }, i_gramophone: { cs: 'Gramofon', en: 'Gramophone' },
 } satisfies Record<string, T>;
 

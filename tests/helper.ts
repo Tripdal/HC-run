@@ -1,0 +1,6 @@
+import { Track } from '../src/sim/Track.ts'; import { DT, Race, initPhysics } from '../src/sim/Race.ts'; import { Bot, type BotStyle } from '../src/sim/Bot.ts'; import { Recorder, decodeRun, encodeRun, type Run } from '../src/sim/Recording.ts'; import fs from 'node:fs';
+export const track = new Track(); export { DT };
+/** Drives the real game with a bot and returns the recording plus the live positions of every 20th of a second. */
+export async function drive(style: Partial<BotStyle> = {}, max = 200) { await initPhysics(); const r = new Race(track), b = new Bot({ seed: 2, want: 4, pick: 8, skill: 0.95, maxSpeed: 17, shortcut: true, pan: 0.3, ...style }), rec = new Recorder(r); r.started = true; const live: { t: number; x: number; y: number; z: number; doll: number; loose: number }[] = []; let n = 0; while ((!r.finished && r.time < max) || (r.finished && r.time < r.finishTime + 2.4)) { r.step(b.drive(r)); rec.step(); if (n++ % 3 === 0) live.push({ t: live.length / 20, x: r.pos.x, y: r.pos.y, z: r.pos.z, doll: r.doll.length, loose: r.loose.length }); } return { race: r, run: rec.finish('Tester', 'default_m1'), live }; }
+export const starter = (n: string): Run => decodeRun(new Uint8Array(fs.readFileSync(`public/ghosts/${n}.ccg`)));
+export const copy = (r: Run): Run => decodeRun(encodeRun(r));

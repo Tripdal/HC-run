@@ -1,0 +1,16 @@
+[
+ {
+  "id": "default_m1",
+  "nameKey": "avatar.default_m1",
+  "file": "default_m1.glb",
+  "lod": "default_m1.lod.glb",
+  "thumb": "default_m1.thumb.webp"
+ },
+ {
+  "id": "default_m2",
+  "nameKey": "avatar.default_m2",
+  "file": "default_m2.glb",
+  "lod": "default_m2.lod.glb",
+  "thumb": "default_m2.thumb.webp"
+ }
+]

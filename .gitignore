@@ -9,3 +9,4 @@ data/
 assets-src/
 tools/.venv/
 shots/
+__pycache__/

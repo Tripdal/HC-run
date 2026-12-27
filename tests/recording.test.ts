@@ -1,0 +1,10 @@
+import { beforeAll, describe, expect, it } from 'vitest'; import { drive } from './helper.ts'; import { bestCrash, decodeRun, emptyFrame, encodeRun, sampleRun, type Run } from '../src/sim/Recording.ts'; import { validateRun } from '../src/sim/validate.ts'; import { track } from './helper.ts';
+let d: Awaited<ReturnType<typeof drive>>, back: Run, bytes: Uint8Array; beforeAll(async () => { d = await drive({ seed: 4, want: 12, pick: 0, skill: 0.95, maxSpeed: 17, shortcut: false }); bytes = encodeRun(d.run); back = decodeRun(bytes); }, 60000);
+describe('ghost recording', () => {
+  it('is smaller than 200 KB', () => { expect(bytes.length).toBeLessThan(200 * 1024); });
+  it('follows the same path as the live cart (1 cm)', () => { const f = emptyFrame(); let worst = 0; for (const p of d.live) { if (p.t > (back.frames.length - 1) / 20) break; sampleRun(back, p.t, f); worst = Math.max(worst, Math.hypot(f.p.x - p.x, f.p.y - p.y, f.p.z - p.z)); } expect(worst).toBeLessThan(0.011); });
+  it('shows the same crashes at the same time', () => { expect(back.header.events).toEqual(d.run.header.events); expect(back.header.events.some((e) => e.k === 'collapse' || e.k === 'crash')).toBe(true); const c = bestCrash(back)!, f = sampleRun(back, c.at + 0.3, emptyFrame()); expect(f.loose.length + f.doll.length).toBeGreaterThan(0); d.live.forEach((p, i) => { if (back.frames[i]) expect(back.frames[i].doll.length).toBe(p.doll); }); });
+  it('moves smoothly between frames', () => { const f = emptyFrame(), g = emptyFrame(); for (let t = 5; t < 40; t += 0.31) { sampleRun(back, t, f); sampleRun(back, t + 1 / 120, g); expect(f.p.distanceTo(g.p) * 120).toBeLessThan(34); } });
+  it('is accepted by the server check', () => { expect(validateRun(back, track)).toBeNull(); });
+  it('rejects broken files', () => { expect(() => decodeRun(bytes.slice(0, 5000))).toThrow(); expect(() => decodeRun(new Uint8Array(50))).toThrow(); const x = new Uint8Array(bytes.length + 3); x.set(bytes); expect(() => decodeRun(x)).toThrow(); });
+});
