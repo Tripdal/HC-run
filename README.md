@@ -62,7 +62,7 @@ npm run delete-person -- <name> [nickname]
 
 This also deletes all side-by-side comparison pictures, because they show the photo. Run it on every computer that has the data. Runs driven with another avatar are found only by nickname, so add it. Phones that already loaded the avatar drop it the next time they open the game online.
 
-`input/` and `data/` are ignored by git and by Docker.
+`input/` and `data/` are ignored by git and by Docker, so a fresh clone has no photo avatars. Unzip `player-avatar.zip` in the project folder to get the main driver back.
 
 ## Change things
 
@@ -85,10 +85,10 @@ node tools/e2e.mjs desktop        # also: phone, offline (needs Playwright)
 
 | | |
 |---|---|
-| Download until the menu | 21.6 MB |
-| Download in total | about 29 MB (limit was 40 MB), then more in the background for offline play |
+| Download until the menu | 21.4 MB |
+| Download in total | about 30 MB (limit was 40 MB), then more in the background for offline play |
 | Recorded run | 56 to 85 KB for the starter ghosts (limit was 200 KB) |
-| Triangles per frame in High | about 2.6 million including shadows |
+| Triangles per frame, including shadows | Dev 1.4, High 2.6, Ultra 3.4 million |
 | Game logic per frame | about 1 ms, without drawing |
 
 **Not measured: frames per second.** The game was built on a server without a graphics card, so 60 fps on a phone and on a gaming computer is a goal, not a result. The Docker image was not built either (no Docker on that server); its install and start steps were run by hand. Also never tried on real hardware: iPhone and Android, WebGPU (only the WebGL2 path ran), tilt steering, vibration, gamepad, and how the sound feels. Test these on your devices before the demo.
