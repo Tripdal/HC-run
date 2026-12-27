@@ -71,6 +71,26 @@ def _front_faces():
     f = topo()['f']; return f[(head_mask()[f] > .5).all(1)]
 
 
+def _resnap(y, x, Z, r=16, tol=.015):
+    """a landmark ray can slip through the lip slit or past the jaw edge and hit a surface far behind the face: move such pixels to the nearest one at the depth of their neighbours"""
+    y, x = y.copy(), x.copy(); n = len(y)
+    for _ in range(3):
+        z = Z[y, x]; j = cKDTree(np.c_[x, y]).query(np.c_[x, y], k=11)[1][:, 1:]; med = np.median(z[j], 1); bad = np.where(np.abs(z - med) > tol)[0]
+        for i in bad:
+            y0, y1, x0, x1 = max(y[i] - r, 0), min(y[i] + r + 1, Z.shape[0]), max(x[i] - r, 0), min(x[i] + r + 1, Z.shape[1]); w = np.nan_to_num(Z[y0:y1, x0:x1], nan=9.); gy, gx = np.mgrid[y0:y1, x0:x1]; c = np.hypot(gy - y[i], gx - x[i]) + np.clip(np.abs(w - med[i]) - .004, 0, None) * 4000; k = np.unravel_index(c.argmin(), c.shape); y[i], x[i] = y0 + k[0], x0 + k[1]
+        if not len(bad): break
+    return y, x
+
+
+def depth_map(v, f, fi, bc):
+    Z = np.full(fi.shape, np.nan); m = fi >= 0; Z[m] = (v[f[fi[m]]][..., 2] * bc[m]).sum(1); return Z
+
+
+def inliers(S, d, ids, tol=.006):
+    """landmarks whose displacement agrees with their neighbours"""
+    j = cKDTree(S[ids]).query(S[ids], k=13)[1][:, 1:]; med = np.median(d[ids][j], 1); return ids[np.linalg.norm(d[ids] - med, axis=1) < tol]
+
+
 def anchors(v):
     """landmark anchors on the MakeHuman head: (face idx, bary) for all 478 landmarks"""
     bf = _front_faces(); ef = tri(np.isin(mh.base()['g'], ['helper-l-eye', 'helper-r-eye'])); f = np.vstack([bf, ef]); col = np.tile([.8, .6, .5], (len(v), 1))
@@ -80,7 +100,7 @@ def anchors(v):
     P, _ = lm.detect(im); x, y = np.clip(P[:, 0].astype(int), 0, 899), np.clip(P[:, 1].astype(int), 0, 899); near = lambda m: ndi.distance_transform_edt(~m, return_distances=False, return_indices=True)
     # only the iris landmarks (468+) may sit on the eyeball: fix_eyes() replaces it, lids must stay on the skin
     a, b = near((fi >= 0) & (fi < len(bf))), near(fi >= 0); iris = np.arange(len(y)) >= 468
-    y, x = np.where(iris, b[0][y, x], a[0][y, x]), np.where(iris, b[1][y, x], a[1][y, x]); return f[fi[y, x]], bc[y, x]
+    y, x = np.where(iris, b[0][y, x], a[0][y, x]), np.where(iris, b[1][y, x], a[1][y, x]); y, x = _resnap(y, x, depth_map(v, f, fi, bc)); return f[fi[y, x]], bc[y, x]
 
 
 def at(v, A): return (v[A[0]] * A[1][..., None]).sum(1)
@@ -90,7 +110,7 @@ def donor_landmarks(d):
     """3D landmarks of a donor head mesh"""
     v = d['v']; f = d['f']; im, fi, bc = render(v, f, d['uv'], d['base'], 900, d['box'], nrm=d['n']); r = lm.detect(im)
     assert r, 'no face found on donor'; P = r[0]; x, y = np.clip(P[:, 0].astype(int), 0, 899), np.clip(P[:, 1].astype(int), 0, 899); m = fi >= 0
-    idx = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True); y, x = idx[0][y, x], idx[1][y, x]
+    idx = ndi.distance_transform_edt(~m, return_distances=False, return_indices=True); y, x = idx[0][y, x], idx[1][y, x]; y, x = _resnap(y, x, depth_map(v, f, fi, bc))
     return (v[f[fi[y, x]]] * bc[y, x][..., None]).sum(1), P
 
 
@@ -157,9 +177,11 @@ def slide_free(v, A, d):
 
 def fit_donor(v0, donor, amount=1.0, wrap=True):
     """v0: macro body verts. donor: dict from load_donor. returns v (fitted), donor (aligned)"""
-    A = anchors(v0); S = at(v0, A); D, P2 = donor_landmarks(donor); s, R, t = similarity(D[USE], S[USE]); al = lambda x: s * x @ R.T + t
+    A = anchors(v0); S = at(v0, A); D, P2 = donor_landmarks(donor); U = USE
+    for _ in range(3): s, R, t = similarity(D[U], S[U]); U = inliers(S, s * D @ R.T + t - S, USE)
+    al = lambda x: s * x @ R.T + t
     d = dict(donor, v=al(donor['v'])); d['n'] = glb.smooth_normals(d['v'], d['f']); T = al(D); hm = head_mask()
-    dd = slide_free(v0, A, T - S); v = rbf_warp(v0, S[USE], S[USE] + amount * dd[USE], fixed_points(v0), 3e-8); w = np.clip(hm * 1.0, 0, 1)[:, None]; v = v0 + (v - v0) * w
+    dd = slide_free(v0, A, T - S); v = rbf_warp(v0, S[U], S[U] + amount * dd[U], fixed_points(v0), 1e-5); print('landmarks used', len(U), 'of', len(USE)); w = np.clip(hm * 1.0, 0, 1)[:, None]; v = v0 + (v - v0) * w
     if wrap:   # shrink-wrap the face area onto the donor surface
         f = _front_faces(); u = np.unique(f); L = lap(len(v), f); eye = eye_mask(v, A); oval = at(v, A)[lm.OVAL]; c = oval.mean(0)
         for it in range(5):
@@ -288,13 +310,13 @@ def mouth_in(R):
     """inner lips / oral cavity texels"""
     T = topo(); q = R['L'][lm.LIPS_IN]; c = q.mean(0); hw = np.ptp(q[:, 0]) / 2; hh = max(np.ptp(q[:, 1]) / 2, .0008); d = (R['p'] - c) / [hw * 1.0, hh + .0006, 1]
     fi, _ = atlas(); isl = np.zeros(fi.shape, bool); m = fi >= 0; isl[m] = T['lab'][T['t'][fi[m], 0]] == T['info']['mouth_l']
-    back = _put(R['m'], ((np.abs(d[:, 0]) < 1) & (np.abs(d[:, 1]) < 1)).astype(float)); return isl, back
+    back = _put(R['m'], ((np.abs(d[:, 0]) < 1) & (np.abs(d[:, 1]) < 1) & (d[:, 2] > -.03)).astype(float)); return isl, back
 
 
-def ear_mask(k=0.):
-    """vertices moved by the ear targets; k > 0 keeps only the ear itself, not the blend zone on the skull"""
+def ear_mask(k=.04):
+    """vertices of the ears themselves (the 'wing' target moves nothing else)"""
     m = np.zeros(len(mh.base()['v']))
-    for s in 'lr': i, d = mh.target(f'ears/{s}-ear-scale-incr')[:2]; a = np.linalg.norm(d, axis=1); m[i[a >= k * a.max()]] = 1
+    for s in 'lr': i, d = mh.target(f'ears/{s}-ear-wing-incr')[:2]; a = np.linalg.norm(d, axis=1); m[i[a >= k * a.max()]] = 1
     return m
 
 
@@ -312,18 +334,18 @@ def compose(img, wt, R, tone=None, front_only=True, keep_hair=None, rng=None):
     ratio = lin / np.maximum(low0, 1e-3); ratio = np.where((d0 > .05)[..., None], ratio, 1); ratio = np.clip(ratio, .25, 1.7); hold = np.clip(w * np.clip((nz - .15) / .3, 0, 1), 0, 1)[..., None]
     flat = t + (low - low[near].mean(0)) * .55; flat = np.clip(flat, t * .55, t * 1.35)
     out = flat * (1 + (ratio - 1) * hold); fb = (blur(feat, 2.5) * np.clip(w, 0, 1))[..., None]; g = (t / np.median(lin[near], 0)); out = out * (1 - fb) + lin * g * fb
-    er = blur(_put(m, (ear_mask(.4)[R['F']] * R['B'][..., 0]).sum(1)), 5.) * np.clip(wt * 2, 0, 1); T = topo(); fi_, _ = atlas(); lb = np.full(m.shape, -1); lb[m] = T['lab'][T['t'][fi_[m], 0]]; ei = np.isin(lb, [T['lab'][i[0]] for i in T['info']['ears']])
+    er = blur(_put(m, (ear_mask()[R['F']] * R['B'][..., 0]).sum(1)), 5.) * np.clip(wt * 2, 0, 1); T = topo(); fi_, _ = atlas(); lb = np.full(m.shape, -1); lb[m] = T['lab'][T['t'][fi_[m], 0]]; ei = np.isin(lb, [T['lab'][i[0]] for i in T['info']['ears']])
     lum = lin.mean(-1, keepdims=True); et = np.median(lum[er > .8]) if (er > .8).any() else 1; ec = t * [1.02, .80, .76] * np.clip(lum / et, .35, 1.35); er = er[..., None]; out = out * (1 - er) + ec * er; w = np.maximum(w, er[..., 0] * .99)
     fill_ = pull_push(out, np.clip(w, 0, 1)); out = np.where((w > .3)[..., None], out, fill_ * .5 + flat * .5) if front_only else fill_
     return out, t, dict(near=near, w=w, skin=skin, mi=mi, isl=isl, nz=nz, hd=hd, feat=feat)
 
 
-def even_tone(out, t, R, k=.8, hi=1.22, fore=False):
+def even_tone(out, t, R, k=.8, hi=1.22, fore=False, temple=False):
     """pull the low-frequency colour of the head toward one skin tone and cap baked highlights (temples, neck and ears of the donor scans)"""
     feat = np.clip(R['lips'] + R['eye'] + R['nostril'] + R['brow'], 0, 1); ok = head_region() * (1 - feat); low, den = mblur(out, ok, 30.); low = np.maximum(low, 1e-3); g = (np.asarray(t) / low) ** k; g = np.clip(g, .6, 1.6)
     x = out * g; lum = x.mean(-1, keepdims=True); ref = (low * g).mean(-1, keepdims=True); x = x * np.minimum(1, hi * ref / np.maximum(lum, 1e-3))
     if fore:      # donor fringe baked into the forehead: lift the dark streaks above the brows
-        pm = _put(R['m'], R['p']); y0 = R['L'][[105, 334]].mean(0)[1]; fz = blur(np.clip((pm[..., 1] - y0 - .012) / .008, 0, 1) * R['m'], 3.)[..., None]; lum = x.mean(-1, keepdims=True); flat = np.asarray(t) * (1 + .5 * (lum / np.maximum(blur(lum, 5.), 1e-3) - 1).clip(-.08, .08)); x = x * (1 - fz) + flat * fz
+        pm = _put(R['m'], R['p']); y0 = R['L'][[105, 334]].mean(0)[1]; xe = R['L'][[105, 334]].mean(0)[0]; fz = blur(np.clip((pm[..., 1] - y0 - .012 + .030 * temple * np.clip((np.abs(pm[..., 0] - xe) - .055) / .010, 0, 1)) / .008, 0, 1) * R['m'], 3.)[..., None]; lum = x.mean(-1, keepdims=True); flat = np.asarray(t) * (1 + .5 * (lum / np.maximum(blur(lum, 5.), 1e-3) - 1).clip(-.08, .08)); x = x * (1 - fz) + flat * fz
     w = (head_region() * (1 - .85 * feat))[..., None]; return out * (1 - w) + x * w
 
 

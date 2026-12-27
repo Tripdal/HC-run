@@ -39,7 +39,7 @@ def grid_mesh(P, flip=False):
 
 
 def beanie(HD, color=(34, 38, 46)):
-    rim = lambda az: np.interp(np.abs(az), [0, 40, 80, 110, 180], [HD.brow + .026, HD.brow + .024, HD.ear[1] + .018, HD.ear[1] + .004, HD.ear[1] - .022]) - HD.c[1]
+    rim = lambda az: np.interp(np.abs(az), [0, 40, 80, 110, 180], [HD.brow + .026, HD.brow + .024, HD.ear[1] + .030, HD.ear[1] + .024, HD.ear[1] - .022]) - HD.c[1]
     # rows: hidden inner lip, folded cuff, then the crown with a little slack at the top
     S = shell(HD, rim, 26, lambda az, s: np.full(len(az), .0085 + .020 * s ** 3) + (.0045 if s < .30 else .0045 * max(0, 1 - (s - .30) / .03)) + .0006 * np.cos(np.radians(az * 5)) * s)
     lip = S[:1] + (HD.c + [0, .02, 0] - S[:1]) * .075; P = np.concatenate([lip, S]); v, f, uv = grid_mesh(P); h, w = 512, 1024; x, y = np.meshgrid(np.arange(w) / w, np.arange(h) / h); ribs = np.abs(np.sin(x * np.pi * 96)) ** .7; st = .25 * np.abs(np.sin(y * np.pi * 70 + np.floor(x * 96) * np.pi / 2)); H = ribs * (.8 + st); cuff = np.exp(-((y - .70) / .008) ** 2); H = H - cuff * .8
@@ -72,5 +72,5 @@ def stripes(g, a=(226, 222, 212), b=(26, 28, 34), period=.052):
     for sd in ('Left', 'Right'):
         arm = (W[:, [mh.BI[sd + x] for x in ('Arm', 'ForeArm', 'Hand')]].sum(1)[F] * B[..., 0]).sum(1) > .5
         if arm.any():      # straight sleeve seam: cut across the arm axis where the arm weight takes over
-            w_ = (W[:, [mh.BI[sd + x] for x in ('Arm', 'ForeArm', 'Hand')]].sum(1)[F] * B[..., 0]).sum(1); q = p[arm]; c = q.mean(0); d = np.linalg.svd(q[::40] - c, full_matrices=False)[2][0]; d = d * np.sign(d[1]); a_ = (p - c) @ d; e_ = (w_ > .42) & (w_ < .58); t0 = np.percentile(a_[e_], 25) if e_.any() else a_[arm].max(); arm = (a_ < t0) & (w_ > .30) & (np.sign(p[:, 0]) == (1 if sd == 'Left' else -1)); s[arm] = a_[arm]
+            w_ = (W[:, [mh.BI[sd + x] for x in ('Arm', 'ForeArm', 'Hand')]].sum(1)[F] * B[..., 0]).sum(1); q = p[arm]; c = q.mean(0); d = np.linalg.svd(q[::40] - c, full_matrices=False)[2][0]; d = d * np.sign(d[1]); a_ = (p - c) @ d; e_ = (w_ > .42) & (w_ < .58); t0 = np.percentile(a_[e_], 25) if e_.any() else a_[arm].max(); arm = (a_ < t0) & (w_ > .30) & (np.sign(p[:, 0]) == (1 if sd == 'Left' else -1)) & (((g['side'][F] * B[..., 0]).sum(1) > .5) | (w_ > .65)); s[arm] = a_[arm]
     t = np.clip((np.abs((s / period) % 1 - .5) - .25) / .035 + .5, 0, 1)[:, None]; out = np.zeros((res, res, 3)); out[m] = to_lin(np.array(a) / 255.) * t + to_lin(np.array(b) / 255.) * (1 - t); return u8(to_srgb(np.clip(fill(out, m) * lum[..., None], 0, 1)))

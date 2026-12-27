@@ -40,10 +40,10 @@ def mittens():
 
 
 def sprites():
-    r = gift((150, 42, 40), (112, 28, 30), (226, 220, 208), True); g = gift((206, 178, 112), (168, 138, 82), (60, 44, 36), False); s, c, m = stocking(), cane(), mittens(); return [(r, .045, 5), (g, .042, 2.2), (s, .050, 2.4), (c, .032, .8), (m, .032, 1.8)]
+    r = gift((150, 42, 40), (112, 28, 30), (226, 220, 208), True); g = gift((206, 178, 112), (168, 138, 82), (60, 44, 36), False); s, c, m = stocking(), cane(), mittens(); return [(r, .030, 5), (g, .028, 2.2), (s, .034, 2.4), (c, .022, .8), (m, .022, 1.8)]
 
 
-def christmas(g, body_W, base=(22, 35, 36), cell=.060, seed=7):
+def christmas(g, body_W, base=(22, 35, 36), cell=.043, seed=7):
     """returns new base colour texture (uint8) for garment g (dict v posed 'posed', f, uv, W, base)"""
     tex = g['base']; res = 2048; uv = g['uv'] % 1; fi, bc, _ = raster(uv[g['f']] * res, res, res); m = fi >= 0; F = g['f'][fi[m]]; B = bc[m][..., None]; p = (g['posed'][F] * B).sum(1); arm = (g['W'][:, [mh.BI[s + b] for s in ('Left', 'Right') for b in ('Arm', 'ForeArm', 'Hand')]].sum(1)[F] * B[..., 0]).sum(1)
     im = np.asarray(Image.fromarray(tex).resize((res, res), Image.LANCZOS)).astype(float) / 255; lum = im.mean(-1); lum = lum / np.median(lum[m]); shade = np.clip(lum, .35, 1.25)[..., None]
@@ -65,7 +65,7 @@ def christmas(g, body_W, base=(22, 35, 36), cell=.060, seed=7):
                 if len(q): px = ((xr[q] / size + .5) * 159).astype(int); py = ((yr[q] / size + .5) * 159).astype(int); t = arr[k][py, px]; col[q] = to_lin(t[:, :3]); al[q] = t[:, 3]
     # drop motifs that a seam or zone border cut down to a scrap
     from scipy import ndimage as ndi
-    A2 = np.zeros((res, res)); A2[m] = al; lb_, nl = ndi.label(A2 > .3); ar = ndi.sum(A2 > .3, lb_, np.arange(nl + 1)); px = np.sqrt((np.linalg.norm(np.cross(*(np.diff(g['posed'][g['f']], axis=1).transpose(1, 0, 2))), axis=1).sum() / 2) / m.sum()); small = ar * px ** 2 < 2.0e-4; al = np.where(small[lb_[m]] & (al > 0), 0, al)
+    A2 = np.zeros((res, res)); A2[m] = al; lb_, nl = ndi.label(A2 > .3); ar = ndi.sum(A2 > .3, lb_, np.arange(nl + 1)); px = np.sqrt((np.linalg.norm(np.cross(*(np.diff(g['posed'][g['f']], axis=1).transpose(1, 0, 2))), axis=1).sum() / 2) / m.sum()); small = ar * px ** 2 < 0.9e-4; al = np.where(small[lb_[m]] & (al > 0), 0, al)
     o = out[m]; o = o * (1 - al[:, None]) + col * al[:, None] * .62; out[m] = o; out = out * shade; from raster import fill
     return (np.clip(to_srgb(fill(out, m)), 0, 1) * 255).round().astype(np.uint8)
 

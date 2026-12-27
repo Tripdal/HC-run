@@ -12,7 +12,7 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const doc = await io.read(src), root = doc.getRoot()
 // triangle budgets per mesh
 const T = lod ? { Skin: 3600, Eyes: 500, Teeth: 260, Top: 1900, UnderTop: 500, Bottom: 1300, Shoes: 700, Hat: 700, Mask: 900, Glasses: 500 }
-  : { Teeth: 3000, Top: 11000, UnderTop: 4000, Bottom: 6500, Shoes: 5000, Hat: 5000, Glasses: 3500 }
+  : { Teeth: 2200, Top: 9500, UnderTop: 3000, Bottom: 5000, Shoes: 3800, Hat: 5000, Glasses: 3500 }
 const tris = p => p.getIndices().getCount() / 3
 for (const n of root.listNodes()) if (lod && n.getMesh()?.getName() === 'Cornea') n.dispose()
 for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
@@ -38,7 +38,7 @@ for (const mt of root.listMaterials()) {
   }
 }
 const { EXTTextureWebP } = await import('@gltf-transform/extensions'); doc.createExtension(EXTTextureWebP).setRequired(true)
-await doc.transform(prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeWeight: 8 }))
+await doc.transform(prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 14, quantizeNormal: !lod && root.listMeshes().some(m => m.getName() === 'Beard') ? 8 : 10, quantizeTexcoord: 12, quantizeWeight: 8 }))
 await io.write(dst, doc)
 let n = 0; const by = {}; for (const m of root.listMeshes()) for (const p of m.listPrimitives()) { n += tris(p); by[m.getName()] = tris(p) }
 console.log(dst.split('/').pop(), 'tris', n, 'MB', (statSync(dst).size / 1e6).toFixed(2), JSON.stringify(by))
