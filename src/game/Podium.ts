@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, Group, Mesh, MeshStandardNodeMaterial, PlaneGeometry, CanvasTexture, SRGBColorSpace, Vector3 } from 'three/webgpu';
 import type { Material } from 'three/webgpu';
-import { dot, materialColor, max, normalWorld, vec3 } from 'three/tsl';
+import { dot, materialColor, max, normalWorld, vec3, vertexColor } from 'three/tsl';
 import type { Track } from '../sim/Track.ts';
 import { AvatarRig } from '../render/AvatarRig.ts';
 import { brand } from '../config/brand.ts';
@@ -17,8 +17,8 @@ export class Podium {
   private made = new Map<Material, Material>();
   /** Copy of a material with a warm stage light from the front, because the finish is at dusk. A real lamp would make every other material in the town slower. */
   private lit(m: Material): Material {
-    let o = this.made.get(m) as N; if (o) return o; if (/hair|beard|brow|lash|strand/i.test(m.name)) return m; o = m.clone(); this.made.set(m, o); const f = this.h + Math.PI, key = max(dot(normalWorld, vec3(Math.sin(f + 0.5) * 0.8, 0.6, Math.cos(f + 0.5) * 0.8)), 0).mul(0.42) as N;
-    const own = (m as N).emissiveNode, col = vec3(((m as N).colorNode ?? materialColor).rgb).mul(vec3(1, 0.86, 0.7)).mul(key) as N; o.emissiveNode = own ? own.add(col) : col; return o;
+    let o = this.made.get(m) as N; if (o) return o; o = m.clone(); this.made.set(m, o); const f = this.h + Math.PI, key = max(dot(normalWorld, vec3(Math.sin(f + 0.5) * 0.8, 0.6, Math.cos(f + 0.5) * 0.8)), 0).mul(0.42) as N;
+    const own = (m as N).emissiveNode; let base = vec3(((m as N).colorNode ?? materialColor).rgb) as N; if (m.vertexColors) base = base.mul(vertexColor().rgb); const col = base.mul(vec3(1, 0.86, 0.7)).mul(key) as N; o.emissiveNode = own ? own.add(col) : col; return o;
   }
   /** place 0 = standing next to the podium. */
   fill(list: { src: Group; place: number }[]) { this.clear(); for (const q of list) { const rig = new AvatarRig(q.src); rig.root.traverse((o) => { const m = o as Mesh; if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map((k) => this.lit(k)) : this.lit(m.material); }); const [x, y, z] = [[0.62, 0, 1.75], [0, 0.98, 0], [1.22, 0.65, 0], [-1.22, 0.43, 0]][q.place]; rig.root.position.set(x, y, z); this.root.add(rig.root); this.rigs.push({ rig, place: q.place, seed: q.place * 1.7 }); } this.root.visible = true; }
