@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferAttribute, CanvasTexture, Color, DoubleSide, Group, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, Vector3 } from 'three/webgpu';
-import { attribute, instanceColor, mix, sin, texture, uv, vec4 } from 'three/tsl';
+import { attribute, instanceColor, materialColor, mix, positionLocal, sin, smoothstep, texture, uv, vec3, vec4 } from 'three/tsl';
 import type { Assets } from './assets.ts';
 import type { World } from './World.ts';
 import { uTime } from './materials.ts';
@@ -79,7 +79,7 @@ export class Decor {
   }
   async build(a: Assets, plan: Map<string, { s: number; m: Matrix4 }[]>) {
     const w = this.w; await Promise.all([...plan].map(async ([n, list]) => w.spread(await a.model(n), list)));
-    const big = await a.model('xtree'), e = w.track.finish + 44, p = w.track.point(e, 0), g = new Group(); for (const q of big) { const m = new Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; g.add(m); } g.scale.setScalar(2.9); g.position.copy(p); w.near.add(g); this.lights(p);
+    const big = await a.model('xtree'), e = w.track.finish + 44, p = w.track.point(e, 0), g = new Group(); for (const q of big) { const mat = (q.material as N).clone() as N, c = (q.material as N).colorNode ?? materialColor, l = c.r.add(c.g).add(c.b) as N; /* the brown baubles become red ones */ mat.colorNode = vec4((mix as N)(c.rgb, vec3(0.62, 0.02, 0.03).mul(l.mul(2.2).add(0.25)), smoothstep(1.05, 1.3, c.r.div(c.g.add(0.002))).mul(smoothstep(0.75, 0.9, positionLocal.y)).mul(smoothstep(0.9, 0.5, c.b.div(c.r.add(0.002))))), 1); const m = new Mesh(q.geometry, mat); m.castShadow = m.receiveShadow = true; g.add(m); } g.scale.setScalar(2.9); g.position.copy(p); w.near.add(g); this.lights(p);
   }
   // ------------------------------------------------------------ Christmas lights
   private lights(tree: Vector3) {

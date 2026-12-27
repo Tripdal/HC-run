@@ -103,10 +103,10 @@ node tools/e2e.mjs desktop        # also: phone, offline (needs Playwright)
 
 | | |
 |---|---|
-| Download until the menu | 21.4 MB |
-| Download in total | about 30 MB (limit was 40 MB), then more in the background for offline play |
+| Download until the menu | 25 MB |
+| Download in total | 39.3 MB (limit was 40 MB), then more in the background for offline play |
 | Recorded run | 56 to 85 KB for the starter ghosts (limit was 200 KB) |
-| Triangles per frame, including shadows | Dev 1.4, High 2.6, Ultra 3.4 million |
+| Triangles per frame, including shadows | Dev 1.1 to 1.4, High 2.5 to 3.0, Ultra 3.4 to 7.8 million (most at the Christmas market) |
 | Game logic per frame | about 1 ms, without drawing |
 
 **Not measured: frames per second.** The game was built on a server without a graphics card, so 60 fps on a phone and on a gaming computer is a goal, not a result. The Docker image was not built either (no Docker on that server); its install and start steps were run by hand. Also never tried on real hardware: iPhone and Android, WebGPU (only the WebGL2 path ran), tilt steering, vibration, gamepad, and how the sound feels. Test these on your devices before the demo.

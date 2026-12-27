@@ -15,9 +15,9 @@ function light(g: BufferGeometry, keep: number): BufferGeometry {
 export class Lod {
   ms: Matrix4[]; dirty = true; private sets: InstancedMesh[][] = [[], []]; private ph: InstancedBufferAttribute[] = []; private near: number; private far: number; private last: Vector3 | null = null;
   static worth(parts: Part[], n: number) { return n > 0 && parts.every((p) => !!p.geometry.index) && parts.reduce((a, p) => a + tris(p.geometry), 0) >= 900; }
-  constructor(parts: Part[], ms: Matrix4[], mat: (p: Part) => Material, into: Group, o: { shadow: boolean; near: number; far: number }) {
+  constructor(parts: Part[], ms: Matrix4[], mat: (p: Part) => Material, into: Group, o: { shadow: boolean; near: number; far: number; keep?: number; farShadow?: boolean }) {
     this.ms = ms; this.near = o.near ** 2; this.far = o.far ** 2; for (let k = 0; k < 2; k++) { const ph = new InstancedBufferAttribute(new Float32Array(ms.length), 1); ph.setUsage(DynamicDrawUsage); this.ph.push(ph); }
-    for (const p of parts) { const m = mat(p); for (const k of [0, 1]) { const src = k ? light(p.geometry, 0.1) : p.geometry, g = new BufferGeometry(); for (const n of Object.keys(src.attributes)) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); g.setAttribute('ph', this.ph[k]); const q = new InstancedMesh(g, m, ms.length); q.instanceMatrix.setUsage(DynamicDrawUsage); q.castShadow = o.shadow; q.receiveShadow = true; q.count = 0; q.visible = false; into.add(q); this.sets[k].push(q); } }
+    for (const p of parts) { const m = mat(p); for (const k of [0, 1]) { const src = k ? light(p.geometry, o.keep ?? 0.1) : p.geometry, g = new BufferGeometry(); for (const n of Object.keys(src.attributes)) g.setAttribute(n, src.attributes[n]); g.setIndex(src.index); g.setAttribute('ph', this.ph[k]); const q = new InstancedMesh(g, m, ms.length); q.instanceMatrix.setUsage(DynamicDrawUsage); q.castShadow = o.shadow && (!k || o.farShadow !== false); q.receiveShadow = true; q.count = 0; q.visible = false; into.add(q); this.sets[k].push(q); } }
   }
   update(eye: Vector3) {
     if (!this.dirty && this.last && this.last.distanceToSquared(eye) < 6) return; this.dirty = false; (this.last ??= eye.clone()).copy(eye); const n = [0, 0];

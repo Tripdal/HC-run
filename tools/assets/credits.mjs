@@ -8,7 +8,7 @@ const hd = fs.readdirSync('tools/assets').includes('sky.py') ? fs.readFileSync('
 const av = fs.readFileSync('docs/avatar/SOURCES.md', 'utf8').split('\n').filter((l) => /^\| (?!Asset|---)/.test(l)).join('\n');
 fs.writeFileSync('ASSETS.md', `# Assets
 
-Everything in this game except the Home Credit logo may be used commercially. No ripped files. The logo (`public/brand/`) is a trademark of Home Credit, copied unchanged from the official files, and is **not** covered by any free licence. Regenerate the first table with \`node tools/assets/credits.mjs\`.
+Everything in this game except the Home Credit logo may be used commercially. No ripped files. The logo (public/brand/) is a trademark of Home Credit, copied unchanged from the official files, and is **not** covered by any free licence. Regenerate the first table with \`node tools/assets/credits.mjs\`.
 
 ## Town, goods, people, sky
 
