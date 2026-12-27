@@ -77,7 +77,7 @@ npm run delete-person -- <name> [nickname]
 
 This also deletes all side-by-side comparison pictures, because they show the photo. Run it on every computer that has the data. Runs driven with another avatar are found only by nickname, so add it. Phones that already loaded the avatar drop it the next time they open the game online.
 
-`input/` and `data/` are ignored by git and by Docker, so a fresh clone has no photo avatars. Unzip `player-avatar.zip` in the project folder to get the main driver back.
+`input/` and `data/` are ignored by git and by Docker, so a fresh clone has no photo avatars. Unzip `player-avatar.zip` in the project folder to get the main driver back. Everything measured from a photo (shape, colours, beard outline) is in `input/players/<name>.json`, which is private too; without it the avatar tools build a neutral person.
 
 ## Change things
 

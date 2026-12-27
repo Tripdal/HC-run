@@ -26,7 +26,7 @@ for (const m of root.listMeshes()) for (const p of m.listPrimitives()) {
   simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: t / tris(p), error: lod ? 1 : .01, lockBorder: false }); compactPrimitive(p)
 }
 await doc.transform(prune({ keepAttributes: true }), dedup())
-const size = { skin: lod ? 512 : 2048, hair: lod ? 256 : 1024, beard: lod ? 256 : 1024, eye: lod ? 128 : 512, cloth_top: lod ? 512 : 1024, cloth_bottom: lod ? 256 : 1024, shoes: lod ? 256 : 512, accessory: lod ? 256 : 512 }
+const size = { skin: lod ? 512 : 2048, hair: lod ? 256 : 1024, beard: lod ? 512 : 1024, eye: lod ? 128 : 512, cloth_top: lod ? 512 : 1024, cloth_bottom: lod ? 256 : 1024, shoes: lod ? 256 : 512, accessory: lod ? 256 : 512 }
 const done = new Set()
 for (const mt of root.listMaterials()) {
   if (lod) { mt.setNormalTexture(null); if (mt.getName() !== 'skin') mt.setMetallicRoughnessTexture(null); if (mt.getName() !== 'skin' && mt.getName() !== 'accessory') mt.setMetallicFactor(0), mt.setRoughnessFactor(.75) }

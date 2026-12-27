@@ -205,7 +205,7 @@ def load_donor(path, crop=.75):
 
 
 # ---------------------------------------------------------------- photo camera + shape
-def fit_photo(v0, img, f_equiv=24., mpz=.55, iters=5):
+def fit_photo(v0, img, f_equiv=24., mpz=.55, iters=5, post=None):
     """perspective-correct fit. returns v, camera(dict f,cx,cy,V 4x4 glTF->OpenCV), anchors, eye centres, landmarks"""
     H, W = img.shape[:2]; f = f_equiv / 36 * max(W, H); P, bs = lm.detect(img); A = anchors(v0); S0 = at(v0, A); v = v0; hm = np.clip(head_mask(), 0, 1)[:, None]
     rigid = np.array([i for i in USE if i not in lm.OVAL]); cx, cy = W / 2, H / 2
@@ -222,7 +222,7 @@ def fit_photo(v0, img, f_equiv=24., mpz=.55, iters=5):
         # keep the metric size of the base head: remove global scale drift
         s, R_, t_ = similarity(X[USE], S0[USE]); X = s * X @ R_.T + t_
     r = least_squares(lambda q: ((project(X[rigid], q)[0] - P[rigid, :2])).ravel(), q, loss='soft_l1', f_scale=3.); q = r.x
-    v = rbf_warp(v0, S0[USE], X[USE], fixed, 5e-8); v = v0 + (v - v0) * hm; c = seat_eyes(v, A); v, rad = fix_eyes(v, None, c)
+    v = rbf_warp(v0, S0[USE], X[USE], fixed, 5e-8); v = v0 + (v - v0) * hm; v = v if post is None else v + post; c = seat_eyes(v, A); v, rad = fix_eyes(v, None, c)      # post: small corrections the landmarks cannot see
     V = np.eye(4); V[:3, :3] = Rotation.from_rotvec(q[:3]).as_matrix(); V[:3, 3] = q[3:6]; cam = dict(f=f, cx=cx, cy=cy, V=V); e = project(at(v, A)[rigid], q)[0] - P[rigid, :2]
     print('photo fit: reprojection rms px', np.sqrt((e ** 2).sum(1).mean()).round(2), 'distance m', q[5].round(3), 'yaw/pitch/roll', Rotation.from_matrix(V[:3, :3] @ np.diag([1, -1, -1])).as_euler('yxz', degrees=True).round(1))
     return v, cam, A, c, rad, P, bs

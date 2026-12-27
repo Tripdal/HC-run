@@ -1,7 +1,8 @@
 """What each avatar looks like. Photo players use PLAYER as defaults and may override it with input/players/<name>.json"""
 D = 'defaults'
-PLAYER = dict(gender=1, age=.58, muscle=.55, weight=.62, height=.62, under='bald_male_head', iris=(.085, .036, .014), lid=.13, kmax=6, beard_len=.93, detail=1.3, pores=1.5, targets={'nose/nose-point-up': .55}, hair='player', hair_cols=[(98, 73, 57), (118, 89, 69), (78, 58, 47)], grey=[(178, 164, 144), (150, 135, 116), (122, 107, 91)],
-              beard='full', beard_cols=[(70, 48, 35), (88, 61, 43), (116, 81, 56), (50, 36, 28)], brow_cols=[(74, 54, 44), (92, 68, 54)], top='dress_shirt', top_style='christmas', bottom='men_s_formal_trousers', shoes='black_leather_oxford_shoe', open_collar=True)
+# neutral starting point for a person built from a photo. Everything measured from the photo belongs into input/players/<name>.json (never in git)
+PLAYER = dict(gender=1, age=.5, muscle=.5, weight=.5, height=.5, under='bald_male_head', iris=(.09, .05, .025), kmax=99, detail=1., hair='player', hair_cols=[(110, 82, 62), (130, 98, 74), (90, 66, 50)], grey=[(190, 185, 178), (165, 160, 152), (140, 134, 126)], beard='full', beard_cols=[(90, 68, 52), (110, 84, 64), (130, 102, 80), (72, 54, 42)],
+              brow_cols=[(100, 76, 58), (120, 92, 72)], brow_n=200, top='dress_shirt', top_color=(120, 150, 190), bottom='men_s_formal_trousers', shoes='black_leather_oxford_shoe')
 SPECS = {
     'default_m1': dict(temple=True, kmax=6, donor='man_head', gender=1, age=.62, muscle=.6, weight=.5, height=.62, iris=(.16, .26, .34), hair='side', hair_cols=[(96, 72, 50), (120, 92, 64), (74, 54, 38)], brow_cols=[(84, 62, 44)], beard='stubble', beard_cols=[(92, 68, 50)], top='dress_shirt', top_color=(126, 158, 196), bottom='khaki_chino_pants', shoes='white_sneaker'),
     'default_m2': dict(temple=True, kmax=6, donor='east_asian_man_head', gender=1, age=.52, muscle=.5, weight=.42, height=.55, race={'asian': 1.}, iris=(.09, .045, .022), hair='side', hair_cols=[(20, 18, 20), (32, 28, 30)], brow_cols=[(24, 20, 20)], top='long_sleeve_t_shirt', top_color=(52, 104, 112), crew=(48, 98, 106), bottom='jeans', shoes='canvas_high_top_sneakers'),

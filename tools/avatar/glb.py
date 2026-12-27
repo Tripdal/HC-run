@@ -93,16 +93,17 @@ class Writer:
         ib = np.tile(np.eye(4, dtype=np.float32), (len(names), 1, 1)); ib[:, 3, :3] = -J
         s.j['skins'].append(dict(joints=list(range(off, off + len(names))), skeleton=off, inverseBindMatrices=s.acc(ib.reshape(-1, 16), 'MAT4')))
         s.j['scenes'][0]['nodes'].append(off)
-    def mesh(s, name, v, f, W, mat, uv=None, n=None, col=None, morphs=None, morph_names=()):
+    def mesh(s, name, v, f, W, mat, uv=None, n=None, col=None, morphs=None, morph_names=(), tan=None, alpha=None):
         for q, a_ in (('v', v), ('n', n), ('uv', uv), ('col', col), *(morphs or {}).items()): assert a_ is None or np.isfinite(a_).all(), f'{name}: {q} has NaN'
         """W: dense (V,B) weights. morphs: {name: (V,3)}."""
         n = smooth_normals(v, f) if n is None else n
         o = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, o, 1); w = w / w.sum(1, keepdims=True); o = np.where(w > 0, o, 0)
         a = dict(POSITION=s.acc(v.astype(np.float32), 'VEC3', 34962), NORMAL=s.acc(n.astype(np.float32), 'VEC3', 34962),
                  JOINTS_0=s.acc(o.astype(np.uint8), 'VEC4', 34962), WEIGHTS_0=s.acc(w.astype(np.float32), 'VEC4', 34962))
+        if tan is not None: a['TANGENT'] = s.acc(np.c_[tan, np.ones(len(tan))].astype(np.float32), 'VEC4', 34962)
         if uv is not None: a['TEXCOORD_0'] = s.acc(uv.astype(np.float32), 'VEC2', 34962)
         if col is not None:
-            c = np.concatenate([np.clip(col, 0, 1), np.ones((len(col), 1))], 1); a['COLOR_0'] = s.acc((c * 65535).round().astype(np.uint16), 'VEC4', 34962, True)
+            c = np.concatenate([np.clip(col, 0, 1), np.ones((len(col), 1)) if alpha is None else alpha[:, None]], 1); a['COLOR_0'] = s.acc((c * 65535).round().astype(np.uint16), 'VEC4', 34962, True)
         p = dict(attributes=a, indices=s.acc(f.astype(np.uint32).reshape(-1), 'SCALAR', 34963), material=mat)
         m = dict(name=name, primitives=[p])
         if morphs:

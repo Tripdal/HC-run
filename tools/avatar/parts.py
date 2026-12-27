@@ -8,14 +8,14 @@ from head import at, to_srgb, to_lin, blur
 IR = 29.5   # iris edge, degrees
 
 
-def eye_texture(iris=(.23, .115, .05), res=512, seed=1, ring=.35, age=0.):
+def eye_texture(iris=(.23, .115, .05), res=512, seed=1, ring=.35, age=0., white=1., glint=0.):
     """radial map: r=1 at 100 deg from the optical axis. iris edge at 29 deg"""
     rng = np.random.default_rng(seed); y, x = (np.mgrid[:res, :res] + .5) / res * 2 - 1; r = np.hypot(x, y) * 100; a = np.arctan2(y, x)
     na, nr = 720, 64; f = rng.standard_normal((nr, na)); f = ndi.gaussian_filter(f, (9, .8), mode='wrap'); f /= f.std(); g = ndi.gaussian_filter(rng.standard_normal((nr, na)), (4, 3), mode='wrap'); g /= g.std()
     ia = ((a / (2 * np.pi) + .5) * na) % na; t = np.clip((r - 9.5) / (IR - 9.5), 0, 1); fib = ndi.map_coordinates(f * .7 + g * .5, [t * (nr - 1), ia], order=1, mode='wrap')
     c = np.array(iris); warm = c * [1.75, 1.5, 1.2]; col = c * (1 + .42 * fib[..., None]) * (1 - .25 * t[..., None]) ; inner = np.exp(-((t - .18) / .16) ** 2)[..., None]; col = col * (1 - .55 * inner) + warm * (1 + .3 * fib[..., None]) * .55 * inner
     limb = np.clip((r - IR + 4.5) / 4.5, 0, 1)[..., None]; col = col * (1 - .75 * limb); pup = np.clip((r - 9.0) / 1.2, 0, 1)[..., None]; col = np.clip(col, 0, 1) * pup + .003 * (1 - pup)
-    scl = np.ones((res, res, 3)) * np.array([.62, .575, .535]) * (1 - .05 * age); v = np.zeros((res, res))
+    scl = np.ones((res, res, 3)) * np.array([.62, .575, .535]) * white * (1 - .05 * age); v = np.zeros((res, res))
     for _ in range(46):     # veins creep in from the corners
         th = rng.choice([0, np.pi]) + rng.normal(0, .6); rr = 98.; w = rng.uniform(.25, .7)
         for k in range(130):
@@ -24,6 +24,7 @@ def eye_texture(iris=(.23, .115, .05), res=512, seed=1, ring=.35, age=0.):
             v[i, j] = max(v[i, j], w * (rr - 40) / 60)
     v = np.clip(blur(v, .6) * 1.6 + blur(v, 5) * 1.2, 0, 1)[..., None]; scl = scl * (1 - v * [.12, .5, .5]); scl *= 1 - .22 * np.clip((r - 50) / 50, 0, 1)[..., None] * [.4, 1, 1]
     k = 1 / (1 + np.exp(-(r - IR + .4) / .7))[..., None]; o = col * (1 - k) + scl * k; ro = np.where(r < IR, .42, .26)
+    if glint: g_ = glint * np.exp(-(((x * 100 + 3.5) / 2.2) ** 2 + ((y * 100 + 11.) / 2.6) ** 2) ** 1.5)[..., None]; o = o * (1 - g_) + .9 * g_      # small reflection of a window
     return (np.clip(to_srgb(o), 0, 1) * 255).round().astype(np.uint8), (np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)]) * 255).astype(np.uint8)
 
 

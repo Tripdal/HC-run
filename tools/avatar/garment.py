@@ -370,3 +370,20 @@ def undershirt(body, J, gap=.0035, color=(232, 230, 224), drop=.069, rib=.016):
     v, f, W = body['v'], body['f'], body['W']; n = glb.normals(v, f); n = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12); h = neckline(J, drop, .022); arm = W[:, bidx('Arm', 'ForeArm', 'Hand', 'Fingers', 'Fingers2', 'Thumb')].sum(1); c = v[f].mean(1); m = (arm[f] < .5).all(1) & (c[:, 1] > J[mh.BI['Spine'], 1]) & (h(v)[f] < .035).any(1); f = f[m]
     L = lap(len(v), f); q = smooth(v + n * gap, L, 8, .5); p = q + n * np.clip(gap - ((q - v) * n).sum(1), 0, None)[:, None]; V, F, (WW,), ring = clip(p, f, h, W); B, Fb, Wb, ang = collar(V[ring], WW[ring], body, rib); o = len(V)
     uv = np.stack([(V[:, 0] + .4) / .8, np.clip((J[mh.BI['Neck'], 1] + .1 - V[:, 1]) / .8, 0, 1) * .85 + .12], 1); uv = np.vstack([uv, np.stack([np.abs(ang) / np.pi * .98 + .01, np.full(len(ang), .05)], 1)]); V = np.vstack([V, B]); F = np.vstack([F, Fb + o]); WW = np.vstack([WW, Wb]); u, iv = np.unique(F, return_inverse=True); return dict(v=V[u], f=iv.reshape(-1, 3), uv=np.clip(uv[u], 0, 1), W=WW[u] / WW[u].sum(1, keepdims=True), **knit(color))
+
+
+def open_front(g, body, cx, y0, y1, half, zmin):
+    """undo the top button: cut the sheet along x = cx from y0 up, and fold both sides open to a V that is `half` wide on each side at y1"""
+    v, uv, W, f = g['v'], g['uv'], g['W'], g['f']; V, U, Q, F = [v], [uv], [W], []; n = len(v); s = np.where(v[:, 0] > cx, 1, -1); c = v[f].mean(1); reg = (c[:, 1] > y0) & (c[:, 2] > zmin) & (np.abs(c[:, 0] - cx) < .05); q = s[f]; cross = reg & (np.abs(q.sum(1)) < 3); F.append(f[~cross]); side = [s]
+    for t in f[cross]:
+        i = [k for k in range(3) if s[t[k]] != s[t[(k + 1) % 3]] and s[t[k]] != s[t[(k + 2) % 3]]][0]; a, b, d = t[i], t[(i + 1) % 3], t[(i + 2) % 3]; new = []
+        for e in (b, d): u = (cx - v[a, 0]) / (v[e, 0] - v[a, 0]); new.append(tuple(x[a] * (1 - u) + x[e] * u for x in (v, uv, W)))
+        for sd in (s[a], s[b]):
+            for p in new: V.append(p[0][None]); U.append(p[1][None]); Q.append(p[2][None]); side.append(np.array([sd]))
+        F += [np.array([[a, n, n + 1]]), np.array([[n + 2, b, d], [n + 2, d, n + 3]])]; n += 4
+    V, U, Q, F, s = np.vstack(V), np.vstack(U), np.vstack(Q), np.vstack(F), np.concatenate(side); t = np.clip((V[:, 1] - y0) / (y1 - y0), 0, 1.5); t = np.where(t > 1, 1 + (t - 1) * .5, t); d = np.abs(V[:, 0] - cx); fr = np.clip((V[:, 2] - zmin) / .03, 0, 1); m = half * t ** 1.1 * np.exp(-(d / .055) ** 1.5) * fr
+    o = V.copy(); o[:, 0] += s * m; o[:, 1] -= m * .28; cp, fi, bc = closest(body['v'], body['f'], o, 10); bn = normals_(body); nn = (bn[body['f'][fi]] * bc[..., None]).sum(1); nn /= np.linalg.norm(nn, axis=1, keepdims=True); h = ((o - cp) * nn).sum(1); need = .004 + .010 * np.clip(m / max(half, 1e-6), 0, 1); k = m > 1e-4; o[k] += nn[k] * np.clip(need[k] - h[k], 0, .03)[:, None]
+    print('open front: cut', int(cross.sum()), 'faces'); return dict(g, v=o, uv=U, W=Q, f=F)
+
+
+def normals_(b): return glb.normals(b['v'], b['f'])

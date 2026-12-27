@@ -109,11 +109,11 @@ def mix(cols, w, n, rng, var=.18):
     c = to_lin(np.array(cols, float) / 255.); i = rng.choice(len(c), n, p=np.array(w) / np.sum(w)); return c[i] * np.exp(rng.normal(0, var, (n, 1))) * (1 + rng.normal(0, .03, (n, 3)))
 
 
-def brows(H, morphs, rng, color, dens, n=230, width=.00029, length=.0090, up=1.):
+def brows(H, morphs, rng, color, dens, n=230, width=.00029, length=.0090, up=1., dy=0.):
     """hair strokes placed where the skin texture shows brow hair. dens: (points, weights)"""
     L = H.L; parts = []; pts, wt = dens
     for lo, hi, sg in (([285, 295, 282, 283, 276], [336, 296, 334, 293, 300], 1), ([55, 65, 52, 53, 46], [107, 66, 105, 63, 70], -1)):
-        mid = (L[lo] + L[hi]) / 2; fine = np.stack([np.interp(np.linspace(0, 1, 60), np.linspace(0, 1, 5), mid[:, k]) for k in range(3)], 1); m = (np.sign(pts[:, 0] - H.cx) == sg) & (cKDTree(fine).query(pts)[0] < .0068); ww = wt * np.exp(-(cKDTree(fine).query(pts)[0] / .0040) ** 2); 
+        mid = (L[lo] + L[hi]) / 2 + [0, dy, 0]; fine = np.stack([np.interp(np.linspace(0, 1, 60), np.linspace(0, 1, 5), mid[:, k]) for k in range(3)], 1); m = (np.sign(pts[:, 0] - H.cx) == sg) & (cKDTree(fine).query(pts)[0] < .0068); ww = wt * np.exp(-(cKDTree(fine).query(pts)[0] / .0040) ** 2); 
         if m.sum() < 50: continue
         p = pts[m][rng.choice(m.sum(), n, p=ww[m] / ww[m].sum())] + rng.normal(0, .0002, (n, 3)); s = np.abs(p[:, 0] - mid[0, 0]); t = np.clip((p[:, 0] - mid[0, 0]) / (mid[-1, 0] - mid[0, 0]), 0, 1); c0 = np.stack([np.interp(t, np.linspace(0, 1, 5), mid[:, k]) for k in range(3)], 1); h = np.clip((p[:, 1] - c0[:, 1]) / .006, -1, 1); k = t * 4; i = np.minimum(k.astype(int), 3); tan = nrm(np.diff(mid, axis=0))[i]
         q, fi, bc = closest(H.v, H.f, p, 10); vn = glb.normals(H.v, H.f); nn = nrm((vn[H.f[fi]] * bc[..., None]).sum(1)); upd = (np.interp(t, [0, .2, .55, 1], [1.2, .6, .18, .0]) - h * .45) * up; d0 = nrm(tan + np.array([0, 1, 0]) * upd[:, None] + rng.normal(0, .06, (n, 3)))
@@ -121,10 +121,10 @@ def brows(H, morphs, rng, color, dens, n=230, width=.00029, length=.0090, up=1.)
     return join(parts)
 
 
-def lashes(H, morphs, rng, color=(.012, .008, .006), n=64, length=.0085, width=.00034, lower=.5):
+def lashes(H, morphs, rng, color=(.012, .008, .006), n=64, length=.0085, width=.00034, lower=.5, low_n=2):
     L = H.L; parts = []
     for ids, sd, bk in (([362, 398, 384, 385, 386, 387, 388, 466, 263], 1, 'eyeBlinkLeft'), ([133, 173, 157, 158, 159, 160, 161, 246, 33], -1, 'eyeBlinkRight'), ([362, 382, 381, 380, 374, 373, 390, 249, 263], 1, None), ([133, 155, 154, 153, 145, 144, 163, 7, 33], -1, None)):
-        up = bk is not None; m = n if up else n // 2; q = L[ids]; t = np.linspace(.06, .97, m) + rng.normal(0, .004, m); k = np.clip(t, 0, .999) * (len(ids) - 1); i = k.astype(int); fr = (k - i)[:, None]; p = q[i] * (1 - fr) + q[i + 1] * fr
+        up = bk is not None; m = n if up else n // low_n; q = L[ids]; t = np.linspace(.06, .97, m) + rng.normal(0, .004, m); k = np.clip(t, 0, .999) * (len(ids) - 1); i = k.astype(int); fr = (k - i)[:, None]; p = q[i] * (1 - fr) + q[i + 1] * fr
         s, fi, bc = closest(H.v, H.f, p, 10); o = np.array([0, 0, 1.]); fan = (t - .45) * 1.1 * sd; ln = length * (1 if up else lower) * np.interp(t, [0, .3, .75, 1], [.55, .85, 1.1, .85]) * (.8 + .4 * rng.random(m)); sg = 1 if up else -1
         T = np.linspace(0, 1, 5); a = np.radians(np.interp(T, [0, 1], [-18, 58] if up else [25, 40])) * (1 if up else -1)
         step = np.stack([np.tile(np.sin(fan)[:, None], (1, 5)), np.tile(np.sin(a), (m, 1)), np.cos(a) * np.cos(fan)[:, None]], -1); P = s[:, None] + np.cumsum(step * (ln / 4)[:, None, None], 1) - step[:, :1] * (ln / 4)[:, None, None] + [0, 0, -.0002]; O = np.tile(np.array([0, sg, .4])[None, None], (m, 5, 1)); c = np.tile(np.array(color), (m, 1))
@@ -152,4 +152,4 @@ def thin(g, K=5, keep=1., widen=1., seed=1):
         n = cnt[i] // 2; k = min(K, n); r = np.round(np.linspace(0, n - 1, k)).astype(int); q = st[i] + np.stack([r * 2, r * 2 + 1], 1).ravel(); sel.append(q); b = o + np.arange(k - 1) * 2; F += [np.stack([b, b + 1, b + 3], 1), np.stack([b, b + 3, b + 2], 1)]; o += 2 * k
     q = np.concatenate(sel); v = g['v'][q].reshape(-1, 2, 3); m = v.mean(1, keepdims=True); v = (m + (v - m) * widen).reshape(-1, 3)
     snap = lambda x, e: np.round(x / e) * e; nq = nrm(snap(g['n'][q], 1 / 14))
-    return dict(g, v=v, f=np.vstack(F), n=nq, c=snap(g['c'][q], 1 / 300), uv=g['uv'][q], s=g['s'][q], t=g['t'][q], m={k: snap(d[q], 2.5e-4) for k, d in g['m'].items()})
+    return dict(g, **({'tan': nrm(snap(g['tan'][q], 1 / 14)), 'a': g['a'][q]} if 'tan' in g else {}), v=v, f=np.vstack(F), n=nq, c=snap(g['c'][q], 1 / 300), uv=g['uv'][q], s=g['s'][q], t=g['t'][q], m={k: snap(d[q], 2.5e-4) for k, d in g['m'].items()})
