@@ -87,13 +87,13 @@ def hair_player(HD, s, rng, morphs):
     return S.join(parts), w
 
 
-def generic_hair(HD, s, rng, morphs, comb, w, length, layers, lift=.6, gravity=.15, stiff=.6, clump=.35, nclump=240, curl=.001, curl_f=2.2, K=8, wild=.08, layer_h=.010, colfn=None):
-    v, f = HD.v, HD.f; parts = []
+def generic_hair(HD, s, rng, morphs, comb, w, length, layers, lift=.6, gravity=.15, stiff=.6, clump=.35, nclump=240, curl=.001, curl_f=2.2, K=8, wild=.08, layer_h=.010, colfn=None, hug=None, inner_k=.55, root_dark=.4, clump_pow=1.4, strips=(0, 1, 2, 6), sing=1.):
+    v, f = HD.v, HD.f; parts = []; colfn = colfn or (lambda p, N: S.mix(s['hair_cols'], np.linspace(3, 1.5, len(s['hair_cols'])), N, rng, .2))
     for N, wd, lay, inner in layers:
-        p, n, fi, bc = S.roots(v, f, w, N, rng); ln = length(p) * (.8 + .35 * rng.random(N)); P, O = S.grow(p, n, HD.skin, ln * (.93 if inner else 1), comb, rng, K=K, lift=lift, gravity=gravity, stiff=stiff, clear=.0012, layer=layer_h * lay * (.25 + .85 * rng.random(N)), clump=0 if inner else clump, nclump=nclump, wild=.02 if inner else wild, curl=0 if inner else curl, curl_f=curl_f)
-        c = (colfn or (lambda p, N: S.mix(s['hair_cols'], np.linspace(3, 1.5, len(s['hair_cols'])), N, rng, .2)))(p, N) * (.55 if inner else 1); r = S.ribbons(P, O, wd * (.7 + .6 * rng.random(N)), c, c * 1.25, rng, twist=0 if inner else .22, root_dark=.4, card=None if wd < .002 else ([0, 1, 2] if inner else s.get('strips', [1, 2, 3, 4, 5]))); parts.append((r, S.follow(morphs, v, f, fi, bc, r[4], .6)))
+        p, n, fi, bc = S.roots(v, f, w, N, rng); ln = length(p) * (.8 + .35 * rng.random(N)); P, O = S.grow(p, n, HD.skin, ln * (.93 if inner else 1), comb(rng, N), rng, K=K, lift=lift, gravity=gravity, stiff=stiff, clear=.0012, layer=layer_h * lay * (.25 + .85 * rng.random(N)), clump=0 if inner else clump, nclump=nclump, clump_pow=clump_pow, wild=.02 if inner else wild, curl=0 if inner else curl, curl_f=curl_f, hug=hug)
+        single = wd < .002; c = colfn(p, N) * (inner_k if inner else 1); r = S.ribbons(P, O, wd * (.7 + .6 * rng.random(N)) * (1 if single else np.interp(ln, [.008, .032], [.35, 1.])), c, c * 1.25, rng, twist=0 if inner else .22, root_dark=root_dark, card=None if single else ([0, 1, 2] if inner else list(strips))); parts.append((r, S.follow(morphs, v, f, fi, bc, r[4], .6)))
     if s['hair'] in ('side', 'long', 'slick'):
-        az0, _ = HD.polar(v); band = w * (np.abs(az0) < 70); band = band * (1 - .75 * S.sstep(v[:, 1] - HD.brow, .072, .090)); N = 520; p, n, fi, bc = S.roots(v, f, band * (v[:, 1] > HD.brow + .02) + 1e-9, N, rng); P, O = S.grow(p, n, HD.skin, np.minimum(length(p), .055) * (.7 + .4 * rng.random(N)), comb, rng, K=6, lift=lift * .8, gravity=0, stiff=stiff, clear=.0008, layer=.35 * layer_h * rng.random(N), clump=.1, nclump=80, wild=.05); c = S.mix(s['hair_cols'], [1] * len(s['hair_cols']), N, rng, .2); r = S.ribbons(P, O, .0060 * (.7 + .6 * rng.random(N)), c, c * 1.25, rng, twist=.2, root_dark=.6, card=[0, 1, 2, 3, 4]); parts.append((r, S.follow(morphs, v, f, fi, bc, r[4], .6)))
+        az0, _ = HD.polar(v); band = w * (np.abs(az0) < 70); band = band * (1 - .75 * S.sstep(v[:, 1] - HD.brow, .072, .090)); N = 520; p, n, fi, bc = S.roots(v, f, band * (v[:, 1] > HD.brow + .02) + 1e-9, N, rng); P, O = S.grow(p, n, HD.skin, np.minimum(length(p), .055) * (.7 + .4 * rng.random(N)), comb(rng, N), rng, K=6, lift=lift * .8, gravity=0, stiff=stiff, clear=.0008, layer=.35 * layer_h * rng.random(N), clump=.1, nclump=80, wild=.05, hug=hug); c = colfn(p, N); r = S.ribbons(P, O, .0060 * (.7 + .6 * rng.random(N)), c, c * 1.25, rng, twist=.2, root_dark=.6, card=[0, 1, 2]); parts.append((r, S.follow(morphs, v, f, fi, bc, r[4], .6)))
     return S.join(parts), w
 
 
@@ -101,25 +101,38 @@ def hair(HD, s, rng, morphs):
     k = s['hair']; cx = HD.cx
     if k == 'player': return hair_player(HD, s, rng, morphs)
     if k in ('side', 'slick'):
-        w = HD.scalp(front=.062 if k == 'side' else .066, side=.004, nape=-.045, soft=.004); part = cx + .030
-        def comb(p, n, t):
-            az, _ = HD.polar(p); a = np.abs(az); sd = np.sign(p[:, 0] - cx); topk = S.sstep(p[:, 1], HD.brow + .035, HD.brow + .065)[:, None]
-            g = np.stack([np.where(p[:, 0] < part, -1., 1.) * 1.0, .1 - .5 * t + 0 * az, np.where(a < 80, .10, -.35)], 1) if k == 'side' else np.stack([sd * .12, .15 - .3 * t + 0 * az, -np.ones(len(p))], 1); return tang(S.nrm(g) * topk + np.stack([sd * 0, -np.ones(len(p)), -.45 + 0 * az], 1) * (1 - topk), n, .05)
-        ln = lambda p: np.interp(p[:, 1] - HD.brow, [-.06, .02, .06, .1], [.010, .018, .052, .060]); return generic_hair(HD, s, rng, morphs, comb, w, ln, ((700, .0090, .3, 1), (1500, .0078, 1., 0), (700, .0005, 1.15, 0)), layer_h=.0105 if k == 'side' else .004, lift=.8 if k == 'side' else .35)
+        w = HD.scalp(front=.062 if k == 'side' else .066, side=.012, nape=-.038, soft=.004); part = cx + .030
+        def comb(rng, N):
+            pj = part + rng.normal(0, .0075, N); soft = rng.random(N)      # uneven parting: neighbouring strands cross it
+            def g_(p, n, t):
+                az, _ = HD.polar(p); a = np.abs(az); topk = S.sstep(p[:, 1], HD.brow + .035, HD.brow + .065)[:, None]; sw = np.tanh((p[:, 0] - pj) / .006) if t == 0 else np.where(p[:, 0] < pj, -1., 1.)
+                g = np.stack([sw, .1 - .5 * t + 0 * az, np.where(a < 80, .10, -.35) - .25 * soft * (np.abs(sw) < .8)], 1) if k == 'side' else np.stack([np.sign(p[:, 0] - cx) * .12, .15 - .3 * t + 0 * az, -np.ones(len(p))], 1); return tang(S.nrm(g) * topk + np.stack([0 * az, -np.ones(len(p)), -.45 + 0 * az], 1) * (1 - topk), n, .05)
+            return g_
+        ln = lambda p: np.interp(p[:, 1] - HD.brow, [-.06, .02, .06, .1], [.012, .020, .050, .056]); return generic_hair(HD, s, rng, morphs, comb, w, ln, ((900, .0085, .3, 1), (2100, .0068, 1., 0), (800, .0004, 1.05, 0)), layer_h=.0095 if k == 'side' else .004, lift=.7 if k == 'side' else .35, hug=lambda q: np.full(len(q), .35), clump=.22, wild=.05, K=7)
     if k == 'bald_ring':
-        w = HD.scalp(front=.062, side=.0, nape=-.045, soft=.006); az, _ = HD.polar(HD.v); w = w * S.sstep(HD.brow + .052 + .012 * (np.abs(az) > 120) - HD.v[:, 1], -.010, .010)
-        def comb(p, n, t): return tang(np.stack([0 * p[:, 0], -np.ones(len(p)), -.7 + 0 * p[:, 0]], 1), n, .08)
-        return generic_hair(HD, s, rng, morphs, comb, w, lambda p: np.full(len(p), .026), ((450, .0080, .3, 1), (1100, .0066, 1., 0), (500, .0004, 1.1, 0)), layer_h=.006, lift=.7)
-    if k == 'long':
-        w = HD.scalp(front=.066, side=.004, nape=-.05, soft=.004); shoulder = HD.J[mh.BI['Neck'], 1]
-        def comb(p, n, t):
-            az, _ = HD.polar(p); a = np.abs(az); sd = np.where(p[:, 0] >= cx, 1., -1.); topk = S.sstep(p[:, 1], HD.brow + .02, HD.brow + .07)[:, None]; return tang(np.stack([sd, -.5 + 0 * az, np.where(a < 70, -.35, -.35)], 1), n, .02) * topk + np.stack([sd * np.where(p[:, 1] > HD.ear[1], .10, -.04), -np.ones(len(p)), np.where(a < 100, -.10, .05)], 1) * (1 - topk)
-        return generic_hair(HD, s, rng, morphs, comb, w, lambda p: np.interp(np.abs(HD.polar(p)[0]), [0, 60, 180], [.40, .36, .32]) , ((600, .0150, .45, 1), (1250, .0130, 1., 0), (420, .0006, 1.2, 0)), layer_h=.013, lift=.55, gravity=.35, stiff=.55, clump=.45, nclump=150, curl=.0035, curl_f=1.3, K=12, wild=.05)
+        w = HD.scalp(front=.062, side=.006, nape=-.040, soft=.005); az, _ = HD.polar(HD.v); w = w * S.sstep(HD.brow + .046 + .016 * (np.abs(az) > 120) - HD.v[:, 1], -.012, .012); grey = s['hair_cols'][0][0] > 140
+        def comb(rng, N): return lambda p, n, t: tang(np.stack([0 * p[:, 0], -np.ones(len(p)), np.interp(np.abs(HD.polar(p)[0]), [60, 120, 180], [-.75, -.35, 0])], 1), n, .03)
+        return generic_hair(HD, s, rng, morphs, comb, w, lambda p: np.full(len(p), .017), ((1100, .0046, .3, 1), (2300, .0036, 1., 0), (900, .0003, 1.1, 0)), layer_h=.0032, lift=.35, hug=lambda q: np.full(len(q), .7), clump=.12, wild=.05, curl=.0004, K=5, inner_k=.8 if grey else .55, root_dark=.8 if grey else .45)
+    if k == 'long':      # centre parting, tucked behind the ears, falls down the back
+        w = HD.scalp(front=.066, side=.010, nape=-.045, soft=.004); ye = HD.ear[1]; zb = HD.ear[2]
+        def comb(rng, N):
+            pj = cx + rng.normal(0, .004, N); sp = rng.random(N); sp2 = rng.random(N)
+            def g_(p, n, t):
+                az, _ = HD.polar(p); a = np.abs(az); sd = np.where(p[:, 0] >= (pj if t < .15 else cx), 1., -1.); x = np.abs(p[:, 0] - cx)
+                high = S.sstep(p[:, 1], HD.brow + .015, HD.brow + .065)[:, None]; low = S.sstep(ye - .02 - p[:, 1], 0, .05)[:, None]
+                top = np.stack([sd, -.35 + 0 * az, np.where(a < 60, -.25, -.45)], 1); mid = np.stack([sd * .02, -np.ones(len(p)), -1.1 * S.sstep(p[:, 2] - (zb - .022 - .018 * sp), 0, .05)], 1)
+                fall = np.stack([sd * np.clip((.030 + .050 * sp2 - x) * 4, -.6, .3), -np.ones(len(p)), np.clip((zb - .055 - .03 * sp - p[:, 2]) * 5, -.8, .35)], 1); g = S.nrm(top) * high + S.nrm(mid) * (1 - high); g = g * (1 - low) + S.nrm(fall) * low; return np.where(low > .5, S.nrm(g), tang(g, n, .0))
+            return g_
+        hug = lambda q: .85 * S.sstep(q[:, 1], ye - .055, ye - .005)
+        return generic_hair(HD, s, rng, morphs, comb, w, lambda p: np.interp(p[:, 1] - ye, [-.04, .10], [.25, .36]), ((900, .0125, .35, 1), (2000, .0100, 1., 0), (900, .0004, 1.15, 0)), layer_h=.0095, lift=.25, gravity=.25, stiff=.50, clump=.35, nclump=170, clump_pow=2.2, curl=.0035, curl_f=1.2, K=16, wild=.03, hug=hug, root_dark=.55)
     if k in ('afro', 'grey_curls'):
         af = k == 'afro'; w = HD.scalp(front=.060, side=.010, nape=-.045, soft=.005)
-        def comb(p, n, t): return n * (1. if af else .55) + tang(np.stack([0 * p[:, 0], -np.ones(len(p)) * (.1 if af else .9), -.3 + 0 * p[:, 0]], 1), n) * (.1 if af else .6)
-        ln = (lambda p: np.interp(p[:, 1] - HD.brow, [-.06, .03, .1], [.012, .026, .034])) if af else (lambda p: np.interp(p[:, 1] - HD.brow, [-.07, .03, .1], [.040, .060, .062]))
-        return generic_hair(HD, s, rng, morphs, comb, w, ln, ((900, .0090, .7, 1), (2300, .0060, 1., 0), (900, .0005, 1.1, 0)), layer_h=.010 if af else .016, lift=1.4, gravity=.0 if af else .1, stiff=.5, clump=.75, nclump=900 if af else 420, curl=.0036 if af else .0085, curl_f=2.6 if af else 1.7, K=6 if af else 8, wild=.25)
+        if af:
+            def comb(rng, N): return lambda p, n, t: n + tang(np.stack([0 * p[:, 0], -.1 * np.ones(len(p)), -.3 + 0 * p[:, 0]], 1), n) * .1
+            return generic_hair(HD, s, rng, morphs, comb, w, lambda p: np.interp(p[:, 1] - HD.brow, [-.06, .03, .1], [.012, .026, .034]), ((900, .0090, .7, 1), (2600, .0055, 1., 0), (900, .0004, 1.1, 0)), layer_h=.010, lift=1.4, gravity=.0, stiff=.5, clump=.75, nclump=900, curl=.0036, curl_f=2.6, K=6, wild=.25, strips=(3, 4, 5))
+        def comb(rng, N):      # short set waves brushed back from the forehead
+            return lambda p, n, t: tang(np.stack([np.sign(p[:, 0] - cx) * .35, np.where(p[:, 1] > HD.brow + .05, .15 - .8 * t, -.9), -.75 + 0 * p[:, 0]], 1), n, .30 * (1 - t))
+        return generic_hair(HD, s, rng, morphs, comb, w, lambda p: np.interp(p[:, 1] - HD.brow, [-.07, .03, .1], [.022, .042, .050]), ((1100, .0080, .5, 1), (2600, .0062, 1., 0), (800, .0003, 1.05, 0)), layer_h=.017, lift=1.0, gravity=.10, stiff=.5, clump=.55, nclump=330, curl=.0045, curl_f=1.5, K=9, wild=.10, hug=lambda q: np.full(len(q), .35), inner_k=.75, root_dark=.75)
     raise KeyError(k)
 
 
@@ -188,19 +201,20 @@ def build(name, s, photo=None, out=None, use_cache=True, seed=0):
             vv = np.zeros(len(g['v'])); np.add.at(vv, g['f'].ravel(), np.repeat(white * 1., 3)); k_, inv = glb.weld(g['v']); a_ = np.zeros(len(k_)); np.maximum.at(a_, inv, vv); drop = (a_[inv][g['f']] > 0).all(1); print('dropped neck faces', drop.sum()); return dict(g, f=g['f'][~drop])
         return g
     top = fitg('top', s['top'], s.get('gap', .009)); bot = fitg('bottom', s['bottom'], .006); sh = G.shoes(A_(s['shoes']), body, pair=s['shoes'] == 'canvas_high_top_sneakers'); garms = [('Top', 'cloth_top', top), ('Bottom', 'cloth_bottom', bot), ('Shoes', 'shoes', sh)]
-    if s.get('under_top'): garms.append(('UnderTop', 'cloth_top', dict(fitg('under', s['under_top'], .004) if False else cached(f"g_{name}_under", lambda: G.fit(A_(s['under_top']), body, 'top', gap=.003, verbose=True), use_cache))))
+    if s.get('peel', True): top.update(G.peel(top, body, J[mh.BI['Neck'], 1] - .10))
+    if s.get('under_top'): garms.append(('UnderTop', 'cloth_top', G.undershirt(body, J, L[152], color=s.get('under_color', (226, 224, 218)))))
     if s.get('top_style') == 'christmas': top['base'] = cached(f'print_{name}', lambda: prints.christmas(top, W), use_cache)
     elif s.get('top_style') == 'stripes': top['base'] = costume.stripes(top, b=s.get('stripe', (26, 28, 34)))
     elif s.get('top_color'): top['base'] = prints.tint(top['base'], s['top_color'])
     for _, _, g in [x for x in garms if x[0] == 'UnderTop']:      # drop what the outer layer covers, so it cannot poke through
         uf = g['f']; cc = g['v'][uf].mean(1); fn = np.cross(g['v'][uf[:, 1]] - g['v'][uf[:, 0]], g['v'][uf[:, 2]] - g['v'][uf[:, 0]]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12; cp, _, _ = G.closest(top['v'], top['f'], cc, 10); d = cp - cc; ds = np.linalg.norm(d, axis=1); g['f'] = uf[~((ds < .006) | ((np.abs((d * fn).sum(1)) > .55 * ds) & (ds < .06)))]
     # skin
-    uvv = T['uv']; cov = G.hide(v, f, [g for _, _, g in garms], W, rings=3); dom = W.argmax(1); keepn = (W[f][:, :, [mh.BI['Neck'], mh.BI['Head']]].sum(2) > .25).any(1); sl = W[f][:, :, G.bidx('Shoulder', 'Arm') if False else [mh.BI[a_ + b_] for a_ in ('Left', 'Right') for b_ in ('Shoulder', 'Arm')]].sum(2).mean(1); cy = v[f].mean(1); cov |= (sl > .55) & (cy[:, 1] < J[mh.BI['Neck'], 1] + .03); cov |= (cy[:, 1] < J[mh.BI['Spine2'], 1] + .02) & (np.abs(cy[:, 0]) < .22) & (cy[:, 1] > J[mh.BI['LeftLeg'], 1]); cov &= ~keepn; fk = ~cov; fk &= ~(np.isin(dom[f], G.bidx('Foot')).any(1)); fv, tv = f[fk], T['t'][fk]
-    hf = f[(H.head_mask()[f] > .3).all(1)]; lb = T['lab'][T['t'][:, 0]]; outer = f[(lb != T['info']['mouth_l']) & (H.head_mask()[f] > .3).all(1)]; HD = S.Head(v, outer, L, J); cloth = [(g['v'], g['f']) for n, _, g in garms if n in ('Top', 'UnderTop')]; HD.skin = S.Surface([(v, f[(lb != T['info']['mouth_l'])])] + cloth, 90000)
-    hr, wh = hair(HD, s, rng, morphs); tex = scalp_paint(tex, wh, R, np.array(s['hair_cols'][0]) * .8, .88 if s['hair'] != 'bald_ring' else .3); bd = None
+    uvv = T['uv']; cov = G.hide(v, f, [g for _, _, g in garms], W, rings=3); dom = W.argmax(1); keepn = (W[f][:, :, [mh.BI['Neck'], mh.BI['Head']]].sum(2) > .25).any(1); sl = W[f][:, :, G.bidx('Shoulder', 'Arm') if False else [mh.BI[a_ + b_] for a_ in ('Left', 'Right') for b_ in ('Shoulder', 'Arm')]].sum(2).mean(1); cy = v[f].mean(1); cov |= (sl > .55) & (cy[:, 1] < J[mh.BI['Neck'], 1] + .03); cov |= (cy[:, 1] < J[mh.BI['Spine2'], 1] + .02) & (np.abs(cy[:, 0]) < .22) & (cy[:, 1] > J[mh.BI['LeftLeg'], 1]); cov &= ~keepn; ln_ = H.lining()[f].all(1); fk = ~cov & ~ln_; fk &= ~(np.isin(dom[f], G.bidx('Foot')).any(1)); fv, tv = f[fk], T['t'][fk]
+    hf = f[(H.head_mask()[f] > .3).all(1)]; lb = T['lab'][T['t'][:, 0]]; outer = f[(lb != T['info']['mouth_l']) & ~ln_ & (H.head_mask()[f] > .3).all(1)]; HD = S.Head(v, outer, L, J); cloth = [(g['v'], g['f']) for n, _, g in garms if n in ('Top', 'UnderTop')]; HD.skin = S.Surface([(v, f[(lb != T['info']['mouth_l']) & ~ln_])] + cloth, 90000)
+    hr, wh = hair(HD, s, rng, morphs); tex = scalp_paint(tex, wh, R, np.array(s['hair_cols'][0]) * (.6 if s['hair'] in ('side', 'long') else .8), .95 if s['hair'] != 'bald_ring' else .3); bd = None
     if s.get('beard'):
         bd, wb = beard(HD, s, rng, morphs); tex = scalp_paint(tex, wb, R, np.array(s['beard_cols'][0]) * (.8 if s['beard'] == 'full' else 1.2), .8 if s['beard'] == 'full' else .42)
-    bc_ = lambda n: S.mix(s['brow_cols'], [1] * len(s['brow_cols']), n, rng, .18); Lb = H.lab(tex)[..., 0]; mk = R['brow'] > .15; q = mk[R['m']]; bl = Lb[R['m']][q]; ref = np.percentile(bl, 80 if s['brow_cols'][0][0] < 150 else 20); wt = np.clip((ref - bl) if s['brow_cols'][0][0] < 150 else (bl - ref), 0, None) ** 1.8 + 1e-6; br = S.brows(HD, morphs, rng, bc_, (R['p'][q], wt), n=s.get('brow_n', 210)); la = S.lashes(HD, morphs, rng, length=.0080 * s.get('lash', .85))
+    bc_ = lambda n: S.mix(s['brow_cols'], [1] * len(s['brow_cols']), n, rng, .18); Lb = H.lab(tex)[..., 0]; mk = R['brow'] > .15; q = mk[R['m']]; bl = Lb[R['m']][q]; ref = np.percentile(bl, 80 if s['brow_cols'][0][0] < 150 else 20); wt = np.clip((ref - bl) if s['brow_cols'][0][0] < 150 else (bl - ref), 0, None) ** 1.8 + 1e-6; br = S.brows(HD, morphs, rng, bc_, (R['p'][q], wt), n=s.get('brow_n', 340)); la = S.lashes(HD, morphs, rng, length=.0080 * s.get('lash', .85))
     sk = H._put(R['m'], (R['p'][:, 1] < J[mh.BI['LeftFoot'], 1] + .16) * 1.) > .5; tex[sk] = np.array(s.get('sock', (34, 34, 38))) / 255.
     nrm, mr = H.finish_maps(tex, v, A, R, age=s.get('skin_age', 0.), pores=s.get('pores', 1.)); tex8 = (tex * 255).round().astype(np.uint8)
     k_ = s.get('stature', 1.80) / (v[np.unique(outer), 1].max() - sh['v'][:, 1].min()); v, J = v * k_, J * k_; morphs = {q: d * k_ for q, d in morphs.items()}; r *= k_; c = {q: x * k_ for q, x in c.items()}; A0 = A
@@ -228,7 +242,7 @@ def build(name, s, photo=None, out=None, use_cache=True, seed=0):
                 if kind == 'lower' and q in ('jawOpen', 'mouthFunnel'): d = morphs[q][lt]; a, *_ = np.linalg.lstsq(np.c_[v[lt], np.ones(len(lt))], d, rcond=None); M[q].append(np.tile(d.mean(0), (len(tv_), 1)))
                 else: M[q].append(np.zeros_like(tv_))
         w.mesh('Teeth', np.vstack(V), np.vstack(F), bw(o, mh.BI['Head']), w.material('teeth', rough=.28), col=np.vstack(C), morphs={q: np.vstack(d) for q, d in M.items()}, morph_names=MN)
-        spx = {'KHR_materials_specular': dict(specularFactor=.45, specularColorFactor=[1., .92, .84])}; ct, cn = cached('cards', S.card_texture); hm = w.material('hair', rough=.52, double=True, base=ct, nrm=cn, alpha='MASK', cutoff=.38, ext=spx); bm = w.material('beard', rough=.6, double=True, base=ct, nrm=cn, alpha='MASK', cutoff=.38, ext=spx)
+        spx = {'KHR_materials_specular': dict(specularFactor=.45, specularColorFactor=[1., .92, .84])}; ct, cn = cached('cards2', S.card_texture); hm = w.material('hair', rough=.52, double=True, base=ct, nrm=cn, alpha='MASK', cutoff=.38, ext=spx); bm = w.material('beard', rough=.6, double=True, base=ct, nrm=cn, alpha='MASK', cutoff=.38, ext=spx)
         def hw(g):
             x = bw(len(g['v']), mh.BI['Head']); d = S.sstep(HD.chin[1] - .01 - g['v'][:, 1], 0, .10) * .6; x[:, mh.BI['Head']] -= d; x[:, mh.BI['Neck']] = d * .4; x[:, mh.BI['Spine2']] = d * .6; return x
         lashbrow = join_groups([br, la] if not lod else [S.thin(br, 3, .35, 2.4), S.thin(la, 3, .3, 2.2)]); w.mesh('Brows', lashbrow['v'], lashbrow['f'], bw(len(lashbrow['v']), mh.BI['Head']), hm, n=lashbrow['n'], col=lashbrow['c'], uv=lashbrow['uv'], morphs=lashbrow['m'], morph_names=MN)

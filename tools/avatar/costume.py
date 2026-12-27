@@ -71,5 +71,6 @@ def stripes(g, a=(226, 222, 212), b=(26, 28, 34), period=.052):
     res = 1024; uv = g['uv'] % 1; fi, bc, _ = raster(uv[g['f']] * res, res, res); m = fi >= 0; F = g['f'][fi[m]]; B = bc[m][..., None]; p = (g['posed'][F] * B).sum(1); W = g['W']; from PIL import Image; im = np.asarray(Image.fromarray(g['base'][..., :3]).resize((res, res))).astype(float) / 255; lum = to_lin(im).mean(-1); lum = np.clip(lum / np.median(lum[m]), .45, 1.25); s = p[:, 1].copy()
     for sd in ('Left', 'Right'):
         arm = (W[:, [mh.BI[sd + x] for x in ('Arm', 'ForeArm', 'Hand')]].sum(1)[F] * B[..., 0]).sum(1) > .5
-        if arm.any(): q = p[arm]; c = q.mean(0); d = np.linalg.svd(q[::40] - c, full_matrices=False)[2][0]; s[arm] = (q - c) @ d
-    t = np.clip((np.abs((s / period) % 1 - .5) - .25) / .012 + .5, 0, 1)[:, None]; out = np.zeros((res, res, 3)); out[m] = to_lin(np.array(a) / 255.) * t + to_lin(np.array(b) / 255.) * (1 - t); return u8(to_srgb(np.clip(fill(out, m) * lum[..., None], 0, 1)))
+        if arm.any():      # straight sleeve seam: cut across the arm axis where the arm weight takes over
+            w_ = (W[:, [mh.BI[sd + x] for x in ('Arm', 'ForeArm', 'Hand')]].sum(1)[F] * B[..., 0]).sum(1); q = p[arm]; c = q.mean(0); d = np.linalg.svd(q[::40] - c, full_matrices=False)[2][0]; d = d * np.sign(d[1]); a_ = (p - c) @ d; e_ = (w_ > .42) & (w_ < .58); t0 = np.median(a_[e_]) if e_.any() else a_[arm].max(); arm = (a_ < t0) & (w_ > .12) & (np.sign(p[:, 0]) == (1 if sd == 'Left' else -1)); s[arm] = a_[arm]
+    t = np.clip((np.abs((s / period) % 1 - .5) - .25) / .035 + .5, 0, 1)[:, None]; out = np.zeros((res, res, 3)); out[m] = to_lin(np.array(a) / 255.) * t + to_lin(np.array(b) / 255.) * (1 - t); return u8(to_srgb(np.clip(fill(out, m) * lum[..., None], 0, 1)))

@@ -113,12 +113,21 @@ def fixed_points(v):
 USE = np.array([i for i in range(468) if i not in set(lm.LIPS_IN)])
 
 
+@functools.lru_cache(None)
+def lining():
+    """vertices of the closed eye socket pocket behind the lids (they face the eyeball). They are never drawn: pushed onto a new eyeball they would cover it"""
+    v = mh.base()['v']; f = _front_faces(); n = glb.normals(v, f); m = np.zeros(len(v), bool); u = np.unique(f)
+    for s in 'lr':
+        e = v[mh.group_verts(f'helper-{s}-eye')]; c = e.mean(0); r = np.linalg.norm(e - c, axis=1).max(); d = v[u] - c; l = np.linalg.norm(d, axis=1); m[u] |= (l < 1.35 * r) & ((n[u] * d).sum(1) < -.55 * l * np.linalg.norm(n[u], axis=1))
+    return m
+
+
 def fix_eyes(v, orig_c, new_c, r=None):
     """rigid spherical eyeballs at new centres, lids pushed onto the sphere. returns v, radius"""
     v = v.copy()
     for s in 'lr':
         e = mh.group_verts(f'helper-{s}-eye'); v[e] = new_c[s] + 0
-    f = _front_faces(); u = np.unique(f); R = r or RE
+    f = _front_faces(); u = np.unique(f); u = u[~lining()[u]]; R = r or RE
     v = tuck_mouth(v); vn = glb.normals(v, f)
     for s in 'lr':
         c = new_c[s]; d = v[u] - c; n = np.linalg.norm(d, axis=1); g = np.where((vn[u] * d).sum(1) > -.1 * n, .0009, .00035); m = (n < R + g) & (d[:, 2] > -.004); v[u[m]] = c + d[m] / n[m, None] * (R + g[m])[:, None]

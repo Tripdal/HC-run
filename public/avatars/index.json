@@ -12,5 +12,49 @@
   "file": "default_m2.glb",
   "lod": "default_m2.lod.glb",
   "thumb": "default_m2.thumb.webp"
+ },
+ {
+  "id": "default_m3",
+  "nameKey": "avatar.default_m3",
+  "file": "default_m3.glb",
+  "lod": "default_m3.lod.glb",
+  "thumb": "default_m3.thumb.webp"
+ },
+ {
+  "id": "default_w1",
+  "nameKey": "avatar.default_w1",
+  "file": "default_w1.glb",
+  "lod": "default_w1.lod.glb",
+  "thumb": "default_w1.thumb.webp"
+ },
+ {
+  "id": "default_w2",
+  "nameKey": "avatar.default_w2",
+  "file": "default_w2.glb",
+  "lod": "default_w2.lod.glb",
+  "thumb": "default_w2.thumb.webp"
+ },
+ {
+  "id": "default_w3",
+  "nameKey": "avatar.default_w3",
+  "file": "default_w3.glb",
+  "lod": "default_w3.lod.glb",
+  "thumb": "default_w3.thumb.webp"
+ },
+ {
+  "id": "scammer1",
+  "nameKey": "avatar.scammer1",
+  "file": "scammer1.glb",
+  "lod": "scammer1.lod.glb",
+  "thumb": "scammer1.thumb.webp",
+  "role": "npc"
+ },
+ {
+  "id": "scammer2",
+  "nameKey": "avatar.scammer2",
+  "file": "scammer2.glb",
+  "lod": "scammer2.lod.glb",
+  "thumb": "scammer2.thumb.webp",
+  "role": "npc"
  }
 ]

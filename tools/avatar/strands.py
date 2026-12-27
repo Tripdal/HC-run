@@ -17,9 +17,9 @@ def card_texture(res=1024, seed=11, wavy=1.):
     for st in range(STRIPS):
         x0 = st * W
         if st == 7: A[:, x0:x0 + W] = 1; Nx[:, x0:x0 + W] = np.clip((X - W / 2) / (W / 2), -1, 1) * .6; Lm[:, x0:x0 + W] = .92; continue
-        n = [46, 42, 38, 34, 28, 24, 12][st]
+        wiry = 3 <= st <= 5; n = [46, 42, 36, 30, 24, 16, 14][st]
         for h in range(n):
-            c = (h + .5) / n * W * .92 + .04 * W + rng.normal(0, 2.5); conv = rng.normal(W / 2, W * .16); w0 = rng.uniform(1.1, 2.7); end = 1 - .5 * rng.random() ** 1.3 if st < 6 else rng.uniform(.45, 1.); beg = .10 * rng.random() ** 1.5; ph, fq, am = rng.random() * 6.28, rng.uniform(.6, 2.2), rng.uniform(1, 5) * wavy; z = rng.random(); lu = rng.uniform(.5, 1.)
+            c = (h + .5) / n * W * .92 + .04 * W + rng.normal(0, 2.5); conv = rng.normal(W / 2, W * .16); w0 = rng.uniform(.9, 1.7) if wiry else rng.uniform(1.1, 2.7); end = 1 - .5 * rng.random() ** 1.3 if st < 6 else rng.uniform(.45, 1.); beg = (.30 if wiry else .10) * rng.random() ** 1.5; ph, fq, am = rng.random() * 6.28, rng.uniform(2., 5.5) if wiry else rng.uniform(.6, 2.2), rng.uniform(1.5, 6.5) if wiry else rng.uniform(1, 5) * wavy; z = rng.random(); lu = rng.uniform(.5, 1.)
             cx = c + (conv - c) * t ** 2.2 * .45 + am * np.sin(fq * t * 6.28 + ph) * t; hw = w0 * np.clip((end - t) / .40, 0, 1) ** .55 * np.clip((t - beg) / .05, 0, 1) ** .5 * np.interp(t, [0, .06, 1], [.7, 1, .75]); d = (X - cx[:, None]) / np.maximum(hw[:, None], 1e-3); a = np.clip((1 - np.abs(d)) * hw[:, None] + .5, 0, 1) * (hw[:, None] > .25); sl = (slice(None), slice(x0, x0 + W)); m = (a > .5) & (z > Z[sl]); Z[sl][m] = z; A[sl] = np.maximum(A[sl], a); Lm[sl][m] = (np.broadcast_to(lu * (.55 + .45 * z) * (1 - .25 * np.abs(d)), a.shape))[m]; Nx[sl][m] = np.clip(d, -1, 1)[m] * .8
     from scipy import ndimage as ndi
     i = ndi.distance_transform_edt(Z < 0, return_distances=False, return_indices=True); Z7 = np.zeros_like(Z, bool); Z7[:, 7 * W:] = True; L2 = np.where((Z < 0) & ~Z7, Lm[tuple(i)], Lm); N2 = np.where((Z < 0) & ~Z7, Nx[tuple(i)], Nx)
@@ -44,7 +44,7 @@ def roots(v, f, weight, n, rng):
     vn = glb.normals(v, f); return (v[f[i]] * b[..., None]).sum(1), nrm((vn[f[i]] * b[..., None]).sum(1)), i, b
 
 
-def grow(p, n, surf, length, dirfn, rng, K=8, lift=.5, gravity=.3, stiff=.55, curl=.0, curl_f=2.2, clear=.001, layer=None, clump=0., nclump=200, clump_pow=1.4, wild=.0, push=1.0):
+def grow(p, n, surf, length, dirfn, rng, K=8, lift=.5, gravity=.3, stiff=.55, curl=.0, curl_f=2.2, clear=.001, layer=None, clump=0., nclump=200, clump_pow=1.4, wild=.0, push=1.0, hug=None):
     """returns points (N,K,3), outward normals (N,K,3)"""
     N = len(p); length = np.broadcast_to(length, N).astype(float); ds = (length / (K - 1))[:, None]; layer = np.zeros(N) if layer is None else layer; lift = np.broadcast_to(lift, N)[:, None]; gravity = np.broadcast_to(gravity, N)[:, None]
     P = np.zeros((N, K, 3)); O = np.zeros((N, K, 3)); P[:, 0] = p - n * .0008; O[:, 0] = n; d = nrm(n * lift + dirfn(p, n, 0.)); wn = rng.standard_normal((N, 3)) * wild
@@ -52,6 +52,8 @@ def grow(p, n, surf, length, dirfn, rng, K=8, lift=.5, gravity=.3, stiff=.55, cu
         t = k / (K - 1); q = P[:, k - 1] + d * ds; need = clear + layer * min(1, t * 3)
         for _ in range(2):
             sd, sn, dist = surf.query(q); m = (sd < need) & (dist < .05); q[m] += (sn[m] * (need[m] - sd[m])[:, None] if np.ndim(need) else sn[m] * (need - sd[m])[:, None]) * push
+        if hug is not None:      # pull strands that stand off back to their layer
+            sd, sn, dist = surf.query(q); hk = hug(q) * (sd > need) * (dist < .09); q = q - sn * ((sd - need) * hk)[:, None]
         d2 = nrm(q - P[:, k - 1]); P[:, k] = P[:, k - 1] + d2 * ds; O[:, k] = sn; g = dirfn(q, sn, t); d = nrm(d2 * stiff + (1 - stiff) * nrm(g + wn) + gravity * np.array([0, -1, 0]) * (1 - stiff) * 1.5)
     if clump > 0:
         gi = rng.choice(N, min(nclump, N), replace=False); _, j = cKDTree(P[gi][:, 0]).query(P[:, 0]); g = P[gi[j]]; T = np.linspace(0, 1, K)[None, :, None]; cs = (clump * (.6 + .8 * rng.random(N)))[:, None, None].clip(0, .95)
@@ -89,13 +91,15 @@ class Head:
     def __init__(s, v, f, L, J):
         s.v, s.f, s.L, s.J = v, f, L, J; s.eye = (L[lm.EYE_L].mean(0) + L[lm.EYE_R].mean(0)) / 2; s.cx = s.eye[0]; u = np.unique(f); z = v[u][:, 2]; top = v[u][:, 1].max(); s.top = top
         s.c = np.array([s.cx, s.eye[1] + .025, s.eye[2] - .085]); e = mh.target('ears/l-ear-scale-incr')[0]; s.ear = v[e].mean(0); s.ear[0] = abs(s.ear[0] - s.cx); s.brow = L[[105, 334]].mean(0)[1]; s.nose = L[2]; s.lip = L[lm.LIPS_IN].mean(0); s.chin = L[152]
+        from head import ear_mask
+        m = ear_mask(); s.earm = m.copy(); s.earm[np.unique(f[(m[f] > 0).any(1)])] = 1.      # nothing grows on the ear or in the crease behind it
     def polar(s, p):
         q = p - s.c; return np.degrees(np.arctan2(q[:, 0], q[:, 2])), np.degrees(np.arctan2(q[:, 1], np.hypot(q[:, 0], q[:, 2])))
     def scalp(s, front=.056, temple=.0, side=0., nape=-.055, soft=.004, recess=0., p=None):
         """density 0..1; front: hairline height above brows (m), side: sideburn end relative to ear centre, nape: relative to ear centre"""
         p = s.v if p is None else p; az, _ = s.polar(p); a = np.abs(az); yf = s.brow + front; ys = s.ear[1] + side; yn = s.ear[1] + nape
         line = np.interp(a, [0, 18, 34, 46, 56, 66, 78, 92, 112, 135, 180], [yf, yf - .001 + recess, yf - .008 + recess * 1.2 - temple * .5, yf - .026 - temple, s.brow + .012 - temple, s.ear[1] + .030, ys + .008, s.ear[1] + .036, s.ear[1] - .012, yn + .006, yn])
-        d = sstep(p[:, 1] - line, -soft, soft); ear = np.linalg.norm((np.c_[np.abs(p[:, 0] - s.cx), p[:, 1:]] - s.ear) / [.02, .030, .016], axis=1); return d * (ear > 1.0)
+        d = sstep(p[:, 1] - line, -soft, soft) * (1 - s.earm if p is s.v else 1.); ear = np.linalg.norm((np.c_[np.abs(p[:, 0] - s.cx), p[:, 1:]] - s.ear) / [.02, .030, .016], axis=1); return d * (ear > 1.0)
 
 
 def mix(cols, w, n, rng, var=.18):
@@ -104,14 +108,14 @@ def mix(cols, w, n, rng, var=.18):
     c = to_lin(np.array(cols, float) / 255.); i = rng.choice(len(c), n, p=np.array(w) / np.sum(w)); return c[i] * np.exp(rng.normal(0, var, (n, 1))) * (1 + rng.normal(0, .03, (n, 3)))
 
 
-def brows(H, morphs, rng, color, dens, n=230, width=.00042, length=.0090, up=1.):
+def brows(H, morphs, rng, color, dens, n=230, width=.00032, length=.0090, up=1.):
     """hair strokes placed where the skin texture shows brow hair. dens: (points, weights)"""
     L = H.L; parts = []; pts, wt = dens
     for lo, hi, sg in (([285, 295, 282, 283, 276], [336, 296, 334, 293, 300], 1), ([55, 65, 52, 53, 46], [107, 66, 105, 63, 70], -1)):
         mid = (L[lo] + L[hi]) / 2; fine = np.stack([np.interp(np.linspace(0, 1, 60), np.linspace(0, 1, 5), mid[:, k]) for k in range(3)], 1); m = (np.sign(pts[:, 0] - H.cx) == sg) & (cKDTree(fine).query(pts)[0] < .0068); 
         if m.sum() < 50: continue
         p = pts[m][rng.choice(m.sum(), n, p=wt[m] / wt[m].sum())] + rng.normal(0, .0002, (n, 3)); s = np.abs(p[:, 0] - mid[0, 0]); t = np.clip((p[:, 0] - mid[0, 0]) / (mid[-1, 0] - mid[0, 0]), 0, 1); c0 = np.stack([np.interp(t, np.linspace(0, 1, 5), mid[:, k]) for k in range(3)], 1); h = np.clip((p[:, 1] - c0[:, 1]) / .006, -1, 1); k = t * 4; i = np.minimum(k.astype(int), 3); tan = nrm(np.diff(mid, axis=0))[i]
-        q, fi, bc = closest(H.v, H.f, p, 10); vn = glb.normals(H.v, H.f); nn = nrm((vn[H.f[fi]] * bc[..., None]).sum(1)); upd = (np.interp(t, [0, .2, .55, 1], [1.2, .6, .18, .0]) - h * .45) * up; d0 = nrm(tan + np.array([0, 1, 0]) * upd[:, None] + rng.normal(0, .10, (n, 3)))
+        q, fi, bc = closest(H.v, H.f, p, 10); vn = glb.normals(H.v, H.f); nn = nrm((vn[H.f[fi]] * bc[..., None]).sum(1)); upd = (np.interp(t, [0, .2, .55, 1], [1.2, .6, .18, .0]) - h * .45) * up; d0 = nrm(tan + np.array([0, 1, 0]) * upd[:, None] + rng.normal(0, .06, (n, 3)))
         P, O = grow(q, nn, H.skin, length * np.interp(t, [0, .3, 1], [.85, 1, .7]) * (.6 + .6 * rng.random(n)), lambda pp, m_, tt: nrm(d0 - (d0 * m_).sum(1, keepdims=True) * m_), rng, K=4, lift=.30, gravity=0, stiff=.5, clear=.0003); c = color(n); r = ribbons(P, O, width * (.7 + .6 * rng.random(n)), c, c * 1.2, rng, root_dark=.85, taper=.1); parts.append((r, follow(morphs, H.v, H.f, fi, bc, r[4])))
     return join(parts)
 

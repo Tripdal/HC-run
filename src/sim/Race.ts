@@ -122,7 +122,7 @@ export class Race {
     this.where();
     if (this.started) { this.pickup(crashed); this.swing(inp.hit && !crashed); this.scam(crashed); }
     this.stack();
-    this.cleanup(crashed, inp);
+    this.cleanup(this.dollUntil > this.time, inp); // not `crashed`: a crash may have started in this very step
   }
 
   private moveTram() {
@@ -178,7 +178,7 @@ export class Race {
     this.accX += (clamp(a.x, -45, 45) - this.accX) * w; this.accZ += (clamp(a.z, -45, 45) - this.accZ) * w;
     if (dv.y > 3 && this.started) { const j = Math.min(dv.y, 9) * 0.032; this.tower.kick((this.rnd() - 0.5) * j * 6, (this.rnd() - 0.3) * j * 4); }
     if (crashed || !this.started) return;
-    if (flat > 8.2 && this.time > 1) this.crash(flat);
+    if (flat > 6.8 && this.time > 1) this.crash(flat);
     else if (flat > 2.2) { this.emit({ t: this.time, k: 'bump', v: flat }); const b = dv.applyQuaternion(inv); this.tower.kick(-b.x * 0.1, -b.z * 0.1); }
   }
   private crash(v: number) {

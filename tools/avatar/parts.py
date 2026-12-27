@@ -5,7 +5,7 @@ import mh, lm
 from head import at, to_srgb, to_lin, blur
 
 
-IR = 32.   # iris edge, degrees
+IR = 29.5   # iris edge, degrees
 
 
 def eye_texture(iris=(.23, .115, .05), res=512, seed=1, ring=.35, age=0.):
@@ -23,7 +23,7 @@ def eye_texture(iris=(.23, .115, .05), res=512, seed=1, ring=.35, age=0.):
             if rr < 42 or not (0 <= i < res and 0 <= j < res): break
             v[i, j] = max(v[i, j], w * (rr - 40) / 60)
     v = np.clip(blur(v, .6) * 1.6 + blur(v, 5) * 1.2, 0, 1)[..., None]; scl = scl * (1 - v * [.12, .5, .5]); scl *= 1 - .22 * np.clip((r - 50) / 50, 0, 1)[..., None] * [.4, 1, 1]
-    k = 1 / (1 + np.exp(-(r - IR + .4) / .7))[..., None]; o = col * (1 - k) + scl * k; ro = np.where(r < IR, .12, .22)
+    k = 1 / (1 + np.exp(-(r - IR + .4) / .7))[..., None]; o = col * (1 - k) + scl * k; ro = np.where(r < IR, .42, .26)
     return (np.clip(to_srgb(o), 0, 1) * 255).round().astype(np.uint8), (np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)]) * 255).astype(np.uint8)
 
 

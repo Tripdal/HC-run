@@ -3,7 +3,7 @@ import fs from 'node:fs'; import { Track } from '../src/sim/Track.ts'; import { 
 await initPhysics(); const track = new Track(), dir = 'public/ghosts'; fs.mkdirSync(dir, { recursive: true });
 const list: [string, string, string, BotStyle][] = [
   ['sroubek', 'Robot Šroubek', 'default_m1', { seed: 3, want: 6, pick: 7, skill: 0.95, maxSpeed: 16, shortcut: true, pan: 0.5 }], ['belatrix', 'Robotka Běta', 'default_w1', { seed: 2, want: 4, pick: 8, skill: 0.95, maxSpeed: 17, shortcut: true, pan: 0.6 }],
-  ['kolecko', 'Robot Kolečko', 'default_m2', { seed: 6, want: 5, pick: 0, skill: 0.6, maxSpeed: 19, shortcut: false, pan: 0.5 }], ['hamoun', 'Robot Hamoun', 'default_m3', { seed: 4, want: 12, pick: 0, skill: 0.95, maxSpeed: 17, shortcut: false, pan: 0.3 }], ['babi', 'Robobabi', 'default_w3', { seed: 9, want: 3, pick: 0, skill: 0.75, maxSpeed: 14, shortcut: false, pan: 0.9 }],
+  ['kolecko', 'Robot Kolečko', 'default_m2', { seed: 409, want: 7, pick: 0, skill: 0.37, maxSpeed: 20, shortcut: true, pan: 0.6 }], ['hamoun', 'Robot Hamoun', 'default_m3', { seed: 4, want: 12, pick: 0, skill: 0.95, maxSpeed: 17, shortcut: false, pan: 0.3 }], ['babi', 'Robobabi', 'default_w3', { seed: 9, want: 3, pick: 0, skill: 0.75, maxSpeed: 14, shortcut: false, pan: 0.9 }],
 ];
 const names: string[] = [];
 for (const [id, nick, av, st] of list) {

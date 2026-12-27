@@ -170,3 +170,64 @@ def shoes(shoe, body, pair=False, extra=1.08):
         out.append(dict(v=w, f=ff, uv=uv, W=Wg))
     n = len(out[0]['v']); return dict(v=np.vstack([o['v'] for o in out]), f=np.vstack([out[0]['f'], out[1]['f'] + n]), uv=np.vstack([o['uv'] for o in out]),
                                       W=np.vstack([o['W'] for o in out]), base=shoe['base'], nrm=shoe['nrm'], mr=shoe['mr'])
+
+
+def _loops(f):
+    """boundary edges of a welded mesh"""
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); k = np.sort(e, 1); _, i, c = np.unique(k, axis=0, return_index=True, return_counts=True); return k[i[c == 1]]
+
+
+def peel(g, body, neck_y, it=60, tidy=True):
+    """keep only the outer sheet of a scanned garment (the lining pokes through at the collar) and even out the neck edge"""
+    k, inv = glb.weld(g['v']); v = g['v'][k].copy(); wf = inv[g['f']]; ok = (wf[:, 0] != wf[:, 1]) & (wf[:, 1] != wf[:, 2]) & (wf[:, 0] != wf[:, 2]); f0, wf = g['f'][ok], wf[ok]
+    cr = lambda a, b: np.cross(a[b[:, 1]] - a[b[:, 0]], a[b[:, 2]] - a[b[:, 0]]); fn = cr(v, wf); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12; c = v[wf].mean(1); bv, bf = body['v'], body['f']; bn = glb.normals(bv, bf); cp, fi, bc = closest(bv, bf, c, 10); n = (bn[bf[fi]] * bc[..., None]).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12
+    inner = (fn * n).sum(1) < .15; t = cKDTree(c[~inner]); d, j = t.query(c[inner], k=6); near = d.min(1) < .035; drop = np.zeros(len(wf), bool); drop[np.where(inner)[0][near]] = True
+    for _ in range(2):      # majority vote removes ragged teeth along the cut
+        cnt = np.zeros(len(v)); tot = np.zeros(len(v)); np.add.at(cnt, wf.ravel(), np.repeat(drop * 1., 3)); np.add.at(tot, wf.ravel(), 1.); r = (cnt / np.maximum(tot, 1))[wf].mean(1); drop = np.where(r > .62, True, np.where(r < .30, False, drop))
+    f0, wf = f0[~drop], wf[~drop]
+    # drop loose crumbs
+    nc, lb = sp.csgraph.connected_components(sp.coo_matrix((np.ones(len(wf) * 2), (np.r_[wf[:, 0], wf[:, 1]], np.r_[wf[:, 1], wf[:, 2]])), (len(v), len(v))), False); a = np.bincount(lb[wf[:, 0]], minlength=nc); keep = a[lb[wf[:, 0]]] > 60; f0, wf = f0[keep], wf[keep]
+    if tidy:
+        e = _loops(wf); e = e[(v[e].mean(1)[:, 1] > neck_y)]; b = np.unique(e); A = sp.coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (len(v), len(v))).tocsr(); dg = np.asarray(A.sum(1)).ravel(); x = v.copy(); ok = b[dg[b] >= 2]
+        for _ in range(it): x[ok] += .5 * ((A[ok] @ x) / dg[ok, None] - x[ok])
+        dv = x - v; L = lap(len(v), wf); near = np.zeros(len(v)); near[b] = 1; s = dv.copy()
+        for _ in range(12): s = L @ s; s[b] = dv[b]
+        v = v + s
+    out = dict(g, v=g['v'].copy(), f=f0); out['v'] = v[inv]; print('peel: dropped', int(drop.sum()), 'of', len(drop), 'faces'); return out
+
+
+def undershirt(body, J, L_chin, gap=.0035, color=(232, 230, 224), drop=.052, rib=.016):
+    """crew neck shirt cut from the body itself, so it always follows neck and chest. only the part around the neck opening is needed under an open cardigan"""
+    v, f, W = body['v'], body['f'], body['W']; nk = J[mh.BI['Neck']]; n = glb.normals(v, f); n = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-12)
+    # signed height above the neckline: low in front, higher at the back
+    def h(p): z = np.clip((p[:, 2] - nk[2]) / .07, -1, 1); return p[:, 1] - (nk[1] + .012 - drop * np.clip(z * .5 + .5, 0, 1) ** 1.4)
+    arm = W[:, bidx('Arm', 'ForeArm', 'Hand', 'Fingers', 'Fingers2', 'Thumb')].sum(1); c = v[f].mean(1); hv = h(v); m = (arm[f] < .5).all(1) & (c[:, 1] > J[mh.BI['Spine1'], 1]) & (W[f][:, :, mh.BI['Head']].max(1) < .6) & (hv[f] < 0).any(1); f = f[m]
+    L = lap(len(v), f); p = v + n * gap; q = smooth(p, L, 8, .5); p = q + n * np.clip(gap - ((q - v) * n).sum(1), 0, None)[:, None]
+    V, F, WW = [p], [], [W]; hv = h(p); k = len(p); cache = {}; ring = []
+    def cut(a, b):
+        nonlocal k
+        key = (min(a, b), max(a, b))
+        if key not in cache: t = hv[a] / (hv[a] - hv[b]); V.append((p[a] + t * (p[b] - p[a]))[None]); WW.append((W[a] + t * (W[b] - W[a]))[None]); cache[key] = k; k += 1
+        return cache[key]
+    for t in f:
+        s = hv[t] < 0
+        if s.all(): F.append(t); continue
+        if not s.any(): continue
+        P = []
+        for i in range(3):
+            a, b = t[i], t[(i + 1) % 3]
+            if s[i]: P.append(a)
+            if s[i] != s[(i + 1) % 3]: P.append(cut(a, b))
+        F += [[P[0], P[i], P[i + 1]] for i in range(1, len(P) - 1)]; e = [x for x in P if x >= len(p)]; ring.append(e)
+    V = np.vstack(V); WW = np.vstack(WW); F = np.array(F)
+    # knitted collar: a rolled band around the cut, resampled evenly by angle
+    r = np.unique(np.array([x for e in ring for x in e])); cc = V[r].mean(0); a = np.arctan2(V[r][:, 0] - cc[0], V[r][:, 2] - cc[2]); o = np.argsort(a); r, a = r[o], a[o]; M = 72; g = np.linspace(-np.pi, np.pi, M, endpoint=False); C = np.stack([np.interp(g, a, V[r][:, i], period=2 * np.pi) for i in range(3)], 1); Cw = np.stack([np.interp(g, a, WW[r][:, i], period=2 * np.pi) for i in range(WW.shape[1])], 1)
+    from scipy import ndimage as ndi
+    C = ndi.gaussian_filter1d(C, 2.2, axis=0, mode='wrap'); out = C - cc; out[:, 1] = 0; out /= np.linalg.norm(out, axis=1, keepdims=True); S = closest(v, f, C, 12); bn = (n[f[S[1]]] * S[2][..., None]).sum(1); bn /= np.linalg.norm(bn, axis=1, keepdims=True); tg = np.roll(C, -1, 0) - np.roll(C, 1, 0); tg /= np.linalg.norm(tg, axis=1, keepdims=True); up = np.cross(bn, tg); up *= np.sign(up[:, 1:2] + 1e-9)
+    prof = [(-.55, .0002), (-.50, .0016), (-.2, .0024), (.2, .0024), (.46, .0018), (.5, .0004), (.42, -.0012)]; R = len(prof); B = np.vstack([C + up * rib * s + bn * d for s, d in prof]); o0 = len(V); V = np.vstack([V, B]); WW = np.vstack([WW] + [Cw] * R)
+    i = np.arange(M); q = [np.stack([o0 + r_ * M + i, o0 + r_ * M + (i + 1) % M, o0 + (r_ + 1) * M + (i + 1) % M, o0 + (r_ + 1) * M + i], 1) for r_ in range(R - 1)]; q = np.vstack(q); F = np.vstack([F, q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); u, iv = np.unique(F, return_inverse=True); F = iv.reshape(-1, 3); V = V[u]; WW = WW[u]; isb = u >= o0
+    # orientation outward + planar uv with a small knit texture
+    nn = glb.normals(V, F); d = V - V.mean(0); 
+    fb = np.where(isb[F].all(1))[0]; fc = V[F[fb]].mean(1); fn = np.cross(V[F[fb, 1]] - V[F[fb, 0]], V[F[fb, 2]] - V[F[fb, 0]]); bc_ = closest(v, f, fc, 12); bb = (n[f[bc_[1]]] * bc_[2][..., None]).sum(1); fl = fb[(fn * bb).sum(1) < 0]; F[fl] = F[fl][:, ::-1]
+    uv = np.stack([(V[:, 0] - V[:, 0].min()) / np.ptp(V[:, 0]) * .98 + .01, (V[:, 1].max() - V[:, 1]) / np.ptp(V[:, 1]) * .88 + .11], 1); ang = np.arctan2(V[:, 0] - cc[0], V[:, 2] - cc[2]); uv[isb] = np.stack([np.abs(ang[isb]) / np.pi * .98 + .01, .05 + 0 * ang[isb]], 1); z = 512; y, x = np.mgrid[:z, :z]; rng = np.random.default_rng(4); kn = .97 + .03 * np.sin(x * 1.6) * np.sin(y * .8) + .015 * rng.standard_normal((z, z)); kn = np.where(y < .10 * z, .90 + .08 * np.sin(x * .9), kn)
+    base = (np.clip(np.array(color) / 255. * kn[..., None], 0, 1) * 255).astype(np.uint8); flat = np.tile(np.array([128, 128, 255], np.uint8), (8, 8, 1)); mr = np.tile(np.array([255, 235, 0], np.uint8), (8, 8, 1)); return dict(v=V, f=F, uv=uv, W=WW / WW.sum(1, keepdims=True), base=base, nrm=flat, mr=mr)

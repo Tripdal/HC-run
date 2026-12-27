@@ -32,8 +32,8 @@ export class Materials {
       const h = orh.b, pud = smoothstep(0.50, 0.66, big.r.mul(0.7).add(mid.g.mul(0.34)).add((uWet as N).sub(0.5).mul(0.5))) as N, level = mix(0.12, 1.15, pud) as N;
       const under = smoothstep(-0.1, 0.16, level.sub(h)) as N, damp = clamp(pud.mul(1.3).add(uWet).mul(0.7), 0, 1) as N, water = under.mul(smoothstep(0.02, 0.4, pud)) as N;
       const dirt = smoothstep(0.42, 0.8, mid.b) as N, tint = mix(vec3(1.04, 0.98, 0.9), vec3(0.78, 0.8, 0.86), big.g) as N;
-      m.colorNode = base.mul(tint).mul(mix(1.12, 0.82, dirt)).mul(mix(float(1), float(0.56), damp)).mul(mix(0.55, 1, orh.r)).mul(mix(1, 0.5, water));
-      m.roughnessNode = mix(clamp(orh.g.mul(1.02).sub(damp.mul(0.36)), 0.24, 1), float(0.085), water);
+      m.colorNode = base.mul(tint).mul(mix(1.12, 0.82, dirt)).mul(mix(float(1), float(0.56), damp)).mul(mix(0.5, 1, orh.r)).mul(mix(0.7, 0.36, water));
+      m.roughnessNode = mix(clamp(orh.g.mul(1.08).add(0.08).sub(damp.mul(0.4)), 0.3, 1), float(0.085), water);
       const nn = mix(tx(t.road.n, u1).xyz, tx(t.square.n, u2).xyz, k) as N, ripple = tx(this.noise as Texture, P.xz.mul(0.9).add(vec2(uTime.mul(0.03), uTime.mul(0.021)))).a.sub(0.5).mul(0.02) as N;
       m.normalNode = normalMap(mix(nn, vec3(ripple.add(0.5), ripple.add(0.5), 1), water.mul(0.94)), vec2(1.25, 1.25)); m.aoNode = mix(orh.r, float(1), water); m.metalness = 0; m.envMapIntensity = 1;
     }
