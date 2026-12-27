@@ -13,6 +13,7 @@
     "test": "vitest run",
     "server": "node --disable-warning=ExperimentalWarning server/index.ts",
     "ghosts": "node tools/ghosts.ts",
+    "import-avatar": "node tools/avatar/import.mjs",
     "delete-person": "node --disable-warning=ExperimentalWarning tools/delete-person.ts",
     "demo": "npm run build && npm start"
   },

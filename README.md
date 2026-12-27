@@ -54,6 +54,19 @@ Only for people who agreed. The photo never leaves your computer: the whole conv
 2. Follow [tools/avatar/README.md](tools/avatar/README.md). It takes about a minute per person after the first setup.
 3. The avatar appears in the game menu. **Anyone who can open the game can see and pick it.** To put it on another server, copy `data/avatars/<name>.*` there.
 
+### Use a MetaPerson avatar instead
+
+This one does upload the photo, to Avatar SDK (Itseez3D, Inc., USA). Read these first (checked December 2026):
+
+- [Terms](https://avatarsdk.com/eula/): accounts are only for businesses, and whoever signs up confirms they may bind the company. Ask your legal or purchasing team before using a work account.
+- [Privacy policy](https://avatarsdk.com/privacy-policy/): no fixed deletion date for photos, and images may be used to train their algorithms. To have the photo deleted, write to privacy@itseez3d.com.
+- [Prices](https://avatarsdk.com/pricing-cloud/): the first avatar is free, further ones cost in-app credits. The $800 a month Pro plan is only for companies under $2M revenue.
+
+1. Make the avatar on https://metaperson.avatarsdk.com and export the **full body** as **GLB**, with ARKit blendshapes if offered.
+2. `npm run import-avatar -- <downloaded file> player`
+
+The old avatar is kept in `data/avatars/.previous`. The conversion runs on your computer.
+
 Delete a person's photo, avatar and recorded runs:
 
 ```sh
