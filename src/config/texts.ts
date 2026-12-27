@@ -4,7 +4,7 @@ type T = Record<Lang, string>;
 type L = Record<Lang, string[]>;
 
 export const texts = {
-  tagline: { cs: 'Celé město. Jeden vozík. Žádné brzdy.', en: 'A whole town. One cart. No real brakes.' },
+  tagline: { cs: 'Kupuj jen to, co zvládneš.', en: 'Buy only what you can manage.' },
   loading: { cs: 'Leštím kočičí hlavy…', en: 'Polishing the cobbles…' },
   loadError: { cs: 'Hru se nepodařilo načíst. Zkus stránku obnovit.', en: 'The game could not load. Please refresh the page.' },
   nick: { cs: 'Přezdívka', en: 'Nickname' },
@@ -55,6 +55,7 @@ export const texts = {
   screenTitle: { cs: 'Naskenuj a jeď', en: 'Scan and ride' }, screenSub: { cs: 'Bez instalace. Stačí přezdívka.', en: 'No install. Just a nickname.' }, screenBest: { cs: 'Nejlepší jízda', en: 'Best run' }, screenCrash: { cs: 'Karambol dne', en: 'Crash of the day' }, screenPodium: { cs: 'Stupně vítězů', en: 'Podium' },
   photoAvatar: { cs: 'podle fotky', en: 'from photo' },
   av_player: { cs: 'Hlavní řidič', en: 'Lead driver' }, av_default_m1: { cs: 'Karel', en: 'Karel' }, av_default_m2: { cs: 'Minh', en: 'Minh' }, av_default_m3: { cs: 'Děda Josef', en: 'Grandpa Josef' }, av_default_w1: { cs: 'Bára', en: 'Bára' }, av_default_w2: { cs: 'Amina', en: 'Amina' }, av_default_w3: { cs: 'Babi Jarmila', en: 'Granny Jarmila' },
+  i_treadmill: { cs: 'Běžecký pás', en: 'Treadmill' }, i_teddy: { cs: 'Obří medvěd', en: 'Giant teddy' }, i_coffee: { cs: 'Kávovar', en: 'Coffee maker' }, i_vacuum: { cs: 'Vysavač', en: 'Vacuum cleaner' }, i_mower: { cs: 'Sekačka', en: 'Lawn mower' }, i_mixer: { cs: 'Kuchyňský robot', en: 'Stand mixer' }, i_grill: { cs: 'Gril', en: 'Grill' }, i_suitcase: { cs: 'Kufr', en: 'Suitcase' }, i_aircon: { cs: 'Klimatizace', en: 'Air conditioner' }, i_cooler: { cs: 'Chladicí box', en: 'Cool box' }, i_pc: { cs: 'Herní počítač', en: 'Gaming PC' }, i_chair: { cs: 'Herní křeslo', en: 'Gaming chair' }, i_gift: { cs: 'Obří dárek', en: 'Huge present' }, i_minitree: { cs: 'Stromeček', en: 'Christmas tree' },
   i_microwave: { cs: 'Mikrovlnka', en: 'Microwave' }, i_crt: { cs: 'Televize po babičce', en: "Grandma's TV" }, i_tv: { cs: 'Televize', en: 'TV' }, i_washer: { cs: 'Pračka', en: 'Washing machine' }, i_fridge: { cs: 'Lednice', en: 'Fridge' }, i_fridge2: { cs: 'Americká lednice', en: 'Double fridge' }, i_sofa: { cs: 'Gauč', en: 'Sofa' }, i_chesterfield: { cs: 'Kožená pohovka', en: 'Leather sofa' }, i_gramophone: { cs: 'Gramofon', en: 'Gramophone' },
 } satisfies Record<string, T>;
 
@@ -68,9 +69,22 @@ export const lines = {
   overtaken: { cs: ['{name} jede kolem. Bez blinkru.', '{name} tě právě objíždí, i s gaučem.', 'Kolem jede {name}. A už je pryč.'], en: ['{name} goes past. No indicator.', '{name} just passed you, sofa included.', 'That was {name}. Gone already.'] },
   jump: { cs: ['Vozík má křídla!', 'Pojištění letadla v ceně nemáme.', 'Hezký výhled!'], en: ['The cart has wings!', 'Aircraft insurance not included.', 'Lovely view!'] },
   heavy: { cs: ['Kolečka začínají mluvit sprostě.', 'Ještě gauč a potřebuješ řidičák na kamion.'], en: ['The wheels are starting to swear.', 'One more sofa and you need a truck licence.'] },
+  /* one pair of jokes for the start of every month */
+  m0: { cs: ['Letos budu cvičit. Pás už mám ve vozíku.', 'Nový rok, nový náklad.'], en: ['This year I will exercise. Treadmill first.', 'New year, new cargo.'] },
+  m1: { cs: ['Láska prochází kávovarem.', 'Medvěd je větší než byt. Romantika.'], en: ['The way to the heart is a coffee maker.', 'The bear is bigger than the flat. Romance.'] },
+  m2: { cs: ['Jarní úklid. Začneme nákupem.', 'Vysavač uklidí. Snad i sám sebe.'], en: ['Spring cleaning starts with shopping.', 'A vacuum cleaner. Now it only needs a volunteer.'] },
+  m3: { cs: ['Pozor na vejce. Jsou v akci.', 'Zajíc má přednost zprava.'], en: ['Mind the eggs. They are on offer.', 'The bunny has right of way.'] },
+  m4: { cs: ['Sekačka zdarma nejezdí. Dolů ale ano.', 'Pod rozkvetlou třešní líbat. Ne bourat.'], en: ['A mower does not drive itself. Downhill it does.', 'Kiss under the cherry tree. Do not crash into it.'] },
+  m5: { cs: ['Gril, lednice, a kdo to ponese?', 'Léto je tady. Brzdy ne.'], en: ['Grill, fridge, and who carries it?', 'Summer is here. The brakes are not.'] },
+  m6: { cs: ['Kufr je sbalený. Hlavně klimatizací.', 'Moře nemáme. Schody ano.'], en: ['The suitcase is packed. Mostly with air con.', 'No sea here. We do have stairs.'] },
+  m7: { cs: ['Do stanu se lednice vejde. Lidi už ne.', 'Příroda! A v ní zásuvka.'], en: ['The fridge fits in the tent. People do not.', 'Nature! With a socket.'] },
+  m8: { cs: ['Počítač na učení. Jasně.', 'Aktovky ven, autobus vlevo stojí.'], en: ['A computer for homework. Sure.', 'Back to school. Mind the bus.'] },
+  m9: { cs: ['Listí klouže. Gauč taky.', 'Dýni nechceš. Gauč chceš.'], en: ['Leaves are slippery. So is the sofa.', 'Skip the pumpkin. Take the sofa.'] },
+  m10: { cs: ['Black Friday: sleva na všechno, i na rozum.', 'Druhá televize? Ta první byla letní.'], en: ['Black Friday: big cuts, mostly in common sense.', 'A second TV? The first one was for summer.'] },
+  m11: { cs: ['Ježíšek jede. A nebrzdí.', 'Poslední dárky a domů!'], en: ['Santa has no brakes either.', 'Last presents, then home!'] },
   endEmpty: { cs: ['Rychlý jako vítr. A stejně prázdný.', 'Krásná projížďka. A co mělo být ve vozíku?'], en: ['Fast as the wind. And just as empty.', 'Lovely ride. What were you carrying again?'] },
   endLost: { cs: ['Největší nákup dne. Leží u mostu.', 'Všechno bylo tvoje. Skoro až do cíle.', 'Město děkuje za nové vybavení.'], en: ['The biggest haul of the day. It is by the bridge.', 'You had it all. Almost to the finish.', 'The town thanks you for the furniture.'] },
-  endGood: { cs: ['Tak akorát. Jako od babičky.', 'Dovezeno, neporušeno, frajersky.', 'Tohle by šlo dát do letáku.'], en: ['Just right.', 'Delivered, undamaged, with style.', 'This belongs in the flyer.'] },
+  endGood: { cs: ['Tak akorát. Jako od babičky.', 'Dovezeno, neporušeno, frajersky.', 'Koupil jsi jen to, co zvládneš. Respekt.'], en: ['Just right.', 'Delivered, undamaged, with style.', 'You bought only what you can manage. Respect.'] },
   endSlow: { cs: ['Dojelo všechno. I zpráva, že už je zítra.', 'Zboží dorazilo. Zákazník mezitím odrostl.'], en: ['Everything arrived. So did tomorrow.', 'The goods arrived. The customer has grown up since.'] },
 } satisfies Record<string, L>;
 

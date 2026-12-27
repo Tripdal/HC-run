@@ -1,6 +1,8 @@
-# Cart Chaos
+# Home Credit eShop Run
 
-A 90-second downhill race in a shopping cart through an old Czech town. Grab TVs, fridges and sofas, keep the tower standing, hit the thieves with a frying pan. Runs in the browser on phones and computers, in Czech and English.
+*Buy only what you can manage.*
+
+A 90-second downhill race in a shopping cart through an old Czech town and a whole year. January sells treadmills in the snow, July sells air conditioners under palm trees, December ends at the Christmas market. Keep the tower standing and hit the thieves with a frying pan. Taking everything loses to buying wisely. Runs in the browser on phones and computers, in Czech and English.
 
 ## Run it
 
@@ -81,7 +83,10 @@ This also deletes all side-by-side comparison pictures, because they show the ph
 
 | What | Where |
 |---|---|
-| Name, colours, logo | `src/config/brand.ts` |
+| Name, colours, logo | `src/config/brand.ts` (official logo files in `public/brand/`, never redraw them) |
+| Months: start, weather, light, flags, slogans | `src/config/year.ts` |
+| Decorations in each month | `src/render/Decor.ts` |
+| Jokes at the start of a month | `m0` to `m11` in `src/config/texts.ts` |
 | All texts, Czech and English | `src/config/texts.ts` |
 | Goods, weights, points | `src/config/items.ts` |
 | Track, thieves, obstacles | `src/config/track.ts` (raise `TRACK_VERSION`, then `npm run ghosts`) |

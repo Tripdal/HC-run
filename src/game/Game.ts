@@ -21,7 +21,8 @@ import { Sound } from '../audio/Sound.ts';
 import { Hud } from '../ui/Hud.ts';
 import { boardList, challengeDialog, dialog, menu, result, settingsDialog, title } from '../ui/Menus.ts';
 import { h, icon } from '../ui/dom.ts';
-import { getLang, line, setLang, t, type Lang } from '../config/texts.ts';
+import { monthAt } from '../config/year.ts';
+import { getLang, line, setLang, t, type Lang, type LineKey } from '../config/texts.ts';
 import * as api from '../net/api.ts';
 import { UploadQueue, type SendResult } from '../net/queue.ts';
 import { cacheGet, cachePut, idbOutbox } from '../net/store.ts';
@@ -67,7 +68,7 @@ export class Game {
     }); this.setUi(m.root); if (focus) m.nick.focus(); else if (!this.nick && this.ctl.last === 'keys') m.nick.focus();
   }
   private settings() { const d = settingsDialog({ quality: this.stage.q.name, tilt: this.ctl.tilt, muted: this.sound.muted, touch: matchMedia('(pointer: coarse)').matches }, { quality: (q) => { LS.set('quality', q); const u = new URL(location.href); u.searchParams.delete('q'); location.href = u.href; }, tilt: async (on) => { const ok = await this.ctl.enableTilt(on); return ok || !on; }, mute: (m) => { this.sound.unlock(); this.sound.setMuted(m); this.syncMute(); }, lang: (l: Lang) => { setLang(l); LS.set('lang', l); document.documentElement.lang = l; d.close(); this.relang(); } }); this.host.append(d.root); }
-  private relang() { this.hud.root.remove(); this.hud = new Hud(this.host, this.ctl); this.toolbar(); this.drawMenu(); }
+  private relang() { this.hud.root.remove(); this.hud = new Hud(this.host, this.ctl); this.toolbar(); this.drawMenu(); this.stage.world.decor.relang(); }
   private async chooseAvatar(id: string) { this.avatar = id; LS.set('avatar', id); this.sound.click(); const src = await this.avs.get(id), pan = await this.stage.assets.model('pan'); if (this.avatar === id) this.view.setAvatar(src, pan); }
   private localRows(): api.BoardRow[] { const r = [...this.starters.map((g) => ({ id: g.id, run: g.run })), ...(this.ownBest ? [{ id: 'own', run: this.ownBest }] : [])]; return r.sort((a, b) => b.run.header.score - a.run.header.score).map((g, i) => ({ id: g.id, rank: i + 1, nick: g.run.header.nick, avatar: g.run.header.avatar, score: g.run.header.score, time: g.run.header.time, bot: !!g.run.header.bot })); }
   private starters: api.GhostRun[] = [];
@@ -77,7 +78,7 @@ export class Game {
 
   // ------------------------------------------------------------ race
   /** New simulation, same town. */
-  private fresh() { const old = this.race; this.race = new Race(this.stage.track); if (old) old.dispose(); this.rec = new Recorder(this.race); this.evI = 0; this.acc = 0; this.after = 0; this.snap.clear(); this.leanPrev = []; this.run = null; this.runId = null; this.key = ''; this.rep = null; this.stage.fx.clear(); this.stage.world.resetProps(this.race); this.podium.clear(); this.scam?.hide(); this.ghosts.visible(false); this.ghosts.resetGaps(); this.view.root.visible = this.view.loose.visible = true; this.ctl.clear(); this.hud.reset(); this.hud.bare(false); this.stage.post.useCine = false; this.setRes = null; this.res = null; this.capture(1); }
+  private fresh() { const old = this.race; this.race = new Race(this.stage.track); if (old) old.dispose(); this.rec = new Recorder(this.race); this.evI = 0; this.acc = 0; this.after = 0; this.snap.clear(); this.leanPrev = []; this.run = null; this.runId = null; this.key = ''; this.rep = null; this.stage.fx.clear(); this.stage.world.resetProps(this.race); this.podium.clear(); this.scam?.hide(); this.ghosts.visible(false); this.ghosts.resetGaps(); this.view.root.visible = this.view.loose.visible = true; this.ctl.clear(); this.hud.reset(); this.hud.bare(false); this.month = 0; this.stage.post.useCine = false; this.setRes = null; this.res = null; this.capture(1); }
   async go() {
     this.state = 'wait'; this.setUi(null); await Promise.race([this.prepareGhosts(), new Promise((r) => setTimeout(r, 6000))]); this.fresh(); this.races++; this.state = 'intro'; this.t = this.q.has('nointro') ? INTRO : 0; this.stage.rig.cut(); if (this.sound.ctx) { this.sound.music.quiet = false; this.sound.music.energy = 0.2; this.sound.music.start(); } this.introUi = h('div.layer', { style: 'pointer-events:none' }, h('div.bars')); this.host.append(this.introUi);
   }
@@ -109,7 +110,7 @@ export class Game {
     while (this.acc >= DT && n++ < 8) { this.acc -= DT; this.snap.clear(); for (const b of [...r.loose.map((l) => l.body), ...r.doll]) { const p = b.translation(), q = b.rotation(); this.snap.set(b.handle, { p: V(p.x, p.y, p.z), q: new Quaternion(q.x, q.y, q.z, q.w) }); } this.leanPrev = r.tower.levels.flatMap((l) => [l.ax, l.az]); this.itemsPrev = r.tower.levels.map((l) => l.item).join(); r.step({ ...inp, hit: this.pend }); this.pend = false; if (!r.finished || r.time - r.finishTime < 2.4) this.rec.step(); } if (n >= 8) this.acc = 0;
     while (this.evI < r.events.length) { const e = r.events[this.evI++], p = e.k === 'finish' ? this.stage.track.point(this.stage.track.finish + 4, 0) : r.pos.clone(); effect(e, p, r.vel, { fx: this.stage.fx, rig: this.stage.rig, sound: this.sound, say: this.hud, items: r.tower.levels.length }); if (e.k === 'finish') this.hud.counter(t('finish')); if (e.k === 'pickup' || e.k === 'collapse' || e.k === 'crash') this.crowd = 1; }
   }
-  private wheels = [V(), V()];
+  private month = 0; private wheels = [V(), V()];
 
   /** One picture. `render` false lets tests run faster than the screen. */
   step(dt: number, render = true) {
@@ -131,6 +132,7 @@ export class Game {
   private follow(dt: number) { const r = this.race, f = this.frame, crashed = f.doll.length > 0, h0 = heading(f); this.stage.rig.chase({ pos: f.p, h: h0, speed: r.speed, vel: r.vel, towerH: towerHeight(f), crashed, branch: r.branch, s: r.progress, focus: crashed ? f.doll[0].p : null, air: smooth(0.15, 0.5, r.airTime) }, dt); }
   private live(dt: number) {
     const r = this.race, z = r.track.main.at(r.progress).zone, fw = V(0, 0, 1).applyQuaternion(r.quat), lat = Math.abs(r.vel.dot(V(1, 0, 0).applyQuaternion(r.quat))), slip = clamp(lat / 3 + (r.braking && r.speed > 4 ? 0.5 : 0), 0, 1.4); void fw; const time = r.finished ? r.finishTime + this.after : r.time; this.ghosts.update(time, dt * r.timeScale(), this.stage.cam, this.frame.p); const gap = this.ghosts.gaps(Math.min(r.progress, r.track.finish), r.finished ? r.finishTime : r.time, (g, passed) => { if (!r.finished) this.hud.big(line(passed ? 'overtaken' : 'overtake', { name: g.g.run.header.nick }), passed ? 'bad' : 'good'); });
+    const mon = monthAt(r.progress); if (mon !== this.month && !r.finished) { this.month = mon; if (r.time > 1) this.hud.big(line(('m' + mon) as LineKey), 'good'); }
     if (r.grounded > 1) { this.wheels[0].set(0.36, 0.05, -0.52).applyQuaternion(r.quat).add(r.pos); this.wheels[1].set(-0.36, 0.05, -0.52).applyQuaternion(r.quat).add(r.pos); this.stage.fx.trail(dt * r.timeScale(), this.wheels, r.vel, slip, Math.sin(r.progress * 0.19) > 0.72); }
     const nearTram = r.tram.active ? smooth(45, 5, r.tram.p.distanceTo(r.pos)) : 0; this.crowd = Math.max(0, this.crowd - dt * 0.6); this.sound.ride({ speed: r.speed, ground: r.grounded > 0, items: r.tower.levels.length, slip, crowd: clamp((z === 'square' ? 0.9 : z === 'market' ? 0.35 : 0.12) + this.crowd * 0.3, 0, 1), tram: nearTram, slow: r.timeScale(), on: true }); if (this.sound.music) this.sound.music.energy = r.finished ? 0.4 : clamp(r.speed / 21, 0.1, 1);
     this.hud.update({ points: r.tower.points, count: r.tower.levels.length, mass: r.tower.mass, stress: r.tower.stress, time: r.finished ? r.finishTime : r.time, speed: r.speed, s: r.progress, finish: r.track.finish, gap: gap ? { name: gap.g.g.run.header.nick, dt: gap.dt } : null, ghosts: this.ghosts.list.map((g) => ({ s: r.track.main.project(g.frame.p.x, g.frame.p.z).s, color: g.color })) });

@@ -30,7 +30,6 @@ Everything in this game may be used commercially. No ripped files and no real br
 | Clock Tower | model clocktower | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/town-clock-tower |
 | Wooden Market Stall | model stall | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/wooden-market-stall |
 | Patio Umbrella | model umbrella | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/patio-umbrella |
-| Fountain | model fountain | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/stone-garden-fountain |
 | Pigeon | model pigeon | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/city-pigeon |
 | Orange Traffic Cone | model cone | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/orange-traffic-cone |
 | City Commuter Bicycle | model bicycle | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/city-commuter-bicycle |
@@ -61,6 +60,72 @@ Everything in this game may be used commercially. No ripped files and no real br
 | Water Manhole Cover | model manhole | Raunox | CC0 1.0 | https://polyhaven.com/a/water_manhole_cover |
 | Food Apple 01 | model apple | Oliver Harries | CC0 1.0 | https://polyhaven.com/a/food_apple_01 |
 | Horse Statue 01 | model horse | Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/horse_statue_01 |
+| Gym Treadmill | model treadmill | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/gym-treadmill |
+| Valentine Teddy Bear | model teddy | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/valentine-teddy-bear |
+| Drip Coffee Maker | model coffee | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/drip-coffee-maker |
+| Canister Vacuum Cleaner | model vacuum | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/canister-vacuum-cleaner |
+| Red Push Lawn Mower | model mower | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/red-push-lawn-mower |
+| Stand Mixer | model mixer | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/stand-mixer |
+| Charcoal Kettle Grill | model grill | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/charcoal-kettle-grill |
+| Hard Shell Rolling Suitcase | model suitcase | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/hard-shell-rolling-suitcase |
+| Wall Air Conditioner | model aircon | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/wall-air-conditioner |
+| Hard Cooler Box | model cooler | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/hard-cooler-box |
+| Gaming PC Tower | model pc | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/gaming-pc-tower |
+| Gaming Chair | model chair | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/gaming-chair |
+| Wrapped Gift Box | model gift | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/wrapped-gift-box |
+| Potted Christmas Tree | model minitree | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/potted-christmas-tree |
+| Snowman | model snowman | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/snowman |
+| Skis | model skis | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/skis |
+| New Year Champagne Bottle | model champagne | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/new-year-champagne-bottle |
+| Wooden Winter Sled | model sled | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/wooden-winter-sled |
+| Snow Covered Spruce Tree | model spruce | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/snow-covered-spruce-tree |
+| Red Heart Balloon | model heart | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/red-heart-balloon |
+| Heart Balloon Bunch | model hearts | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/heart-balloon-bunch |
+| Red Rose Bouquet | model roses | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/red-rose-bouquet |
+| Potted Daffodils | model daffodils | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/potted-daffodils |
+| Watering Can | model can | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/watering-can |
+| Wheelbarrow | model barrow | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/wheelbarrow |
+| Painted Easter Egg | model egg | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/painted-easter-egg |
+| Chocolate Easter Bunny | model bunny | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/chocolate-easter-bunny |
+| Potted Tulips | model tulips | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/potted-tulips |
+| Lamb | model lamb | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/lamb |
+| Garden Gnome | model gnome | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/garden-gnome |
+| Yellow Gerbera Daisy Pot | model gerbera | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/yellow-gerbera-daisy-pot |
+| Party Balloon Bunch | model balloons | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/party-balloon-bunch |
+| Ice Cream Vendor | model icecream | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/ice-cream-vendor |
+| Ice Cream Truck | model icetruck | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/ice-cream-truck |
+| Palm Tree | model palm | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/palm-tree |
+| Wooden Sun Lounger | model lounger | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/wooden-sun-lounger |
+| Pink Flamingo | model flamingo | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/pink-flamingo |
+| Surfboard | model surfboard | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/shortboard-surfboard |
+| Life Buoy Ring | model buoy | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/life-buoy-ring |
+| Camping Tent | model tent | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/dome-camping-tent |
+| Potted Sunflower | model sunflower | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/potted-sunflower |
+| Whole Watermelon | model melon | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/whole-watermelon |
+| Hay Bale | model hay | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/rectangular-hay-bale |
+| School Bus | model schoolbus | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/yellow-school-bus |
+| Desk Globe | model globe | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/desk-globe |
+| Stack of Books | model books | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/stack-of-books |
+| Yellow Pencil | model pencil | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/yellow-pencil |
+| Chalkboard Easel | model chalkboard | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/chalkboard-easel |
+| School Backpack | model backpack | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/school-backpack |
+| Pumpkin | model pumpkin | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/large-orange-pumpkin |
+| Carved Jack-o-Lantern | model jack | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/carved-jack-o-lantern |
+| Scarecrow | model scarecrow | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/straw-scarecrow |
+| Ghost | model ghost | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/ghost |
+| Cardboard Box | model carton | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/plain-cardboard-box |
+| Shopping Bag | model bag | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/paper-shopping-bag |
+| Delivery Van | model van | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/white-delivery-van |
+| Decorated Christmas Tree | model xtree | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/decorated-christmas-tree |
+| Christmas Reindeer | model reindeer | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/christmas-reindeer |
+| Cartoon Santa Claus | model santa | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/cartoon-santa-claus |
+| Nutcracker | model nutcracker | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/nutcracker |
+| Stack of Wrapped Presents | model presents | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/stack-of-wrapped-presents |
+| Candy Cane | model candycane | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/candy-cane |
+| Christmas Wreath | model wreath | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/christmas-wreath |
+| Gingerbread House | model ginger | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/gingerbread-house |
+| Wooden Santa Sleigh | model sleigh | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/wooden-santa-sleigh |
+| Carousel | model carousel | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/carousel |
 | Tree Small 02 | tree pictures (rendered to cards) | Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/tree_small_02 |
 | Island Tree 02 | tree pictures (rendered to cards) | Rob Tuytel, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/island_tree_02 |
 | Wasteland Clouds (Pure Sky) | sky and light | Jarod Guest, Sergej Majboroda | CC0 1.0 | https://polyhaven.com/a/wasteland_clouds_puresky |

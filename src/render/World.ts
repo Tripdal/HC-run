@@ -1,8 +1,11 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, Quaternion, RingGeometry, Shape, Sprite, SpriteNodeMaterial, SphereGeometry, Vector2, Vector3 } from 'three/webgpu';
-import { attribute, cameraPosition, vec2, positionLocal, sin, smoothstep, uv, vec3, vec4, texture, positionWorld, mix, color } from 'three/tsl';
+import { attribute, cameraPosition, fract, vec2, positionLocal, sin, smoothstep, uv, vec3, vec4, texture, positionWorld, mix, color } from 'three/tsl';
 import type { Assets, Part } from './assets.ts';
 import type { Materials } from './materials.ts';
 import { uTime } from './materials.ts';
+import { SNOW, uDusk } from './season.ts';
+import { YEAR, monthAt } from '../config/year.ts';
+import { Decor } from './Decor.ts';
 import { Lod } from './lod.ts';
 import { archPath, MeshBuilder } from './MeshBuilder.ts';
 import { buildHouse, TownBuilders } from './house.ts';
@@ -11,22 +14,23 @@ import type { Quality } from './quality.ts';
 import type { Track } from '../sim/Track.ts';
 import type { Race } from '../sim/Race.ts';
 import { rampProfile, rows } from '../sim/collision.ts';
-import { RAMPS, SHORTCUT, TRAM, type ObstacleKind } from '../config/track.ts';
+import { OBSTACLES, PICKUPS, RAMPS, SHORTCUT, TRAM, type ObstacleKind } from '../config/track.ts';
 import { ITEMS } from '../config/items.ts';
 import { rng, smooth } from '../sim/rng.ts';
 import { brand } from '../config/brand.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
-const blend = mix as N;
+const blend = mix as N, fractN = fract as N;
 const CHUNK = 120, UP = new Vector3(0, 1, 0);
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 export class World {
   root = new Group(); near = new Group(); far = new Group(); track: Track; q: Quality;
-  private props = new Map<ObstacleKind, { lod: Lod; list: number[]; off: number }>(); private pickupMeshes: Group[] = []; tram = new Group(); private rings: Mesh[] = [];
+  private props: { lod: Lod; list: number[]; off: number; sc: number }[] = []; private pickupMeshes: Group[] = []; tram = new Group(); private rings: Mesh[] = [];
   private balloon: Object3D | null = null; private pigeons: { mesh: InstancedMesh[]; p: Vector3[]; v: Vector3[]; t: number[] } | null = null;
-  constructor(track: Track, q: Quality) { this.track = track; this.q = q; this.root.add(this.near, this.far); }
+  mt: Materials;
+  constructor(track: Track, q: Quality, mt: Materials) { this.track = track; this.q = q; this.mt = mt; this.root.add(this.near, this.far); }
 
   // ---------------------------------------------------------------- ground
   buildGround(mt: Materials) {
@@ -73,7 +77,7 @@ export class World {
     for (const [, list] of [...groups].sort((a, b) => a[0] - b[0])) { const b = new TownBuilders(); for (const p of list) { buildHouse(b, p); if (++n % 7 === 0) await step(); } add(b, this.near, true); await step(); }
     const cells = new Map<string, typeof back>(); for (const p of back) { const k = `${Math.floor(p.x / 160)},${Math.floor(p.z / 160)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(p); }
     for (const list of cells.values()) { const b = new TownBuilders(); for (const p of list) buildHouse(b, p); add(b, this.far, this.q.name === 'ultra'); await step(); }
-    const extra = new TownBuilders(); this.alley(extra); this.bridge(extra, mt); this.squareDressing(extra); add(extra, this.near, true); this.bunting(mt); this.terrain(mt);
+    const extra = new TownBuilders(); this.alley(extra); this.bridge(extra, mt); this.squareDressing(extra); add(extra, this.near, true); this.bunting(mt); this.terrain(mt); this.decor.gates();
   }
   private alley(b: TownBuilders) {
     const t = this.track, w = b.wall, [a, e] = t.cutOpen; w.useY = true;
@@ -105,14 +109,12 @@ export class World {
     const c = b.cloth; c.m.copy(w.m); for (let i = 0; i < 48; i++) for (let j = 0; j < 3; j++) { c.color((i + j) % 2 ? 0xf4f2ec : 0x1b1c1e); const x = -8.4 + i * 0.35; c.quad(V(x + 0.35, 0.02 + 0, j * 0.4 + 0.005), V(x, 0.02, j * 0.4 + 0.005), V(x, 0.02, j * 0.4 + 0.4), V(x + 0.35, 0.02, j * 0.4 + 0.4)); }
     this.gate = { p: p.clone(), h }; w.m.identity(); c.m.identity();
   }
-  gate = { p: new Vector3(), h: 0 };
+  gate = { p: new Vector3(), h: 0 }; decor = new Decor(this);
   private bunting(mt: Materials) {
-    const t = this.track, c = new MeshBuilder(), w = new MeshBuilder(), r = rng(8), cols = [brand.accentHex, 0xf2ead8, 0x2f5f8a, 0xd8a53a]; w.color(0x1c1c1e);
-    const wire = (a: Vector3, b: Vector3, sag: number, flags: boolean, th = 0.012) => { let prev = a.clone(); const n = Math.max(8, Math.round(a.distanceTo(b) / 0.9)); for (let i = 1; i <= n; i++) { const u = i / n, p = a.clone().lerp(b, u); p.y -= Math.sin(u * Math.PI) * sag; const d = p.clone().sub(prev), sd = d.clone().cross(UP).normalize().multiplyScalar(th), up2 = V(0, th, 0); w.quad(prev.clone().sub(up2), p.clone().sub(up2), p.clone().add(up2), prev.clone().add(up2)); w.quad(prev.clone().sub(sd), p.clone().sub(sd), p.clone().add(sd), prev.clone().add(sd)); if (flags) { const m = prev.clone().lerp(p, 0.5), q = d.multiplyScalar(0.33); c.color(cols[i % 4]); const A = m.clone().add(q), B = m.clone().sub(q), C = m.clone().add(V((r() - 0.5) * 0.12, -0.42, (r() - 0.5) * 0.12)); const nn = V(0, 0, 1).cross(UP); const k = c.vert(A.x, A.y, A.z, nn.x, 0.2, 1, 0, 0); c.vert(B.x, B.y, B.z, nn.x, 0.2, 1, 1, 0); c.vert(C.x, C.y, C.z, nn.x, 0.2, 1, 0, 1); c.idx.push(k, k + 1, k + 2); } prev = p; } };
-    for (let s = 455; s < 566; s += 9) wire(t.point(s, t.main.at(s).hw, 6.2), t.point(s + 5, -t.main.at(s + 5).hw, 6.0), 1.1, true);
-    for (let s = 60; s < 200; s += 23) wire(t.point(s, t.main.at(s).hw, 6.4), t.point(s + 3, -t.main.at(s + 3).hw, 6.6), 0.8, s % 2 > 0);
-    for (let s = 632; s < 786; s += 24) wire(t.point(s, t.main.at(s).hw, 5.6), t.point(s + 2, -t.main.at(s + 2).hw, 5.9), 0.5, true);
-    for (let s = 945; s < 1100; s += 22) wire(t.point(s, t.main.at(s).hw, 6.4), t.point(s + 3, -t.main.at(s + 3).hw, 6.2), 0.8, true);
+    const t = this.track, c = new MeshBuilder(), w = new MeshBuilder(), r = rng(8), paint = (p: Vector3, i: number) => { const y = YEAR[monthAt(t.main.project(p.x, p.z).s)].cols; return y[i % 3]; }; w.color(0x1c1c1e);
+    const wire = (a: Vector3, b: Vector3, sag: number, flags: boolean, th = 0.012) => { const c0 = flags ? [0, 1, 2].map((i) => paint(a, i)) : []; let prev = a.clone(); const n = Math.max(8, Math.round(a.distanceTo(b) / 0.9)); for (let i = 1; i <= n; i++) { const u = i / n, p = a.clone().lerp(b, u); p.y -= Math.sin(u * Math.PI) * sag; const d = p.clone().sub(prev), sd = d.clone().cross(UP).normalize().multiplyScalar(th), up2 = V(0, th, 0); w.quad(prev.clone().sub(up2), p.clone().sub(up2), p.clone().add(up2), prev.clone().add(up2)); w.quad(prev.clone().sub(sd), p.clone().sub(sd), p.clone().add(sd), prev.clone().add(sd)); if (flags) { const m = prev.clone().lerp(p, 0.5), q = d.multiplyScalar(0.33); c.color(c0[i % 3]); const A = m.clone().add(q), B = m.clone().sub(q), C = m.clone().add(V((r() - 0.5) * 0.12, -0.42, (r() - 0.5) * 0.12)); const nn = V(0, 0, 1).cross(UP); const k = c.vert(A.x, A.y, A.z, nn.x, 0.2, 1, 0, 0); c.vert(B.x, B.y, B.z, nn.x, 0.2, 1, 1, 0); c.vert(C.x, C.y, C.z, nn.x, 0.2, 1, 0, 1); c.idx.push(k, k + 1, k + 2); } prev = p; } };
+    for (let s = 455; s < 566; s += 9) if (Math.abs(s - 482) > 7) wire(t.point(s, t.main.at(s).hw, 6.2), t.point(s + 5, -t.main.at(s + 5).hw, 6.0), 1.1, true);
+    for (let s = 60; s < 1096; s += 15) { const z = t.main.at(s).zone; if ((s > 440 && s < 575) || z === 'stairs' || z === 'bridge' || YEAR.some((m) => Math.abs(m.s + 1 - s) < 6)) continue; const y = z === 'lane' ? 5.7 : z === 'tram' ? 7.2 : 6.5; wire(t.point(s, t.main.at(s).hw, y), t.point(s + 3, -t.main.at(s + 3).hw, y + 0.2), z === 'lane' ? 0.5 : 0.9, true); }
     for (const cx of [TRAM.d, -0.2]) for (let s = 62; s < 556; s += 16) wire(t.point(s, cx, 5.9), t.point(s + 16, cx, 5.9), 0.08, false, 0.014);
     for (let s = 62; s < 560; s += 32) wire(t.point(s, t.main.at(s).hw, 6.7), t.point(s, -t.main.at(s).hw, 6.7), 0.6, false, 0.01);
     for (const [b, m] of [[c, mt.cloth], [w, mt.wood]] as const) { const k = new Mesh(b.build(), m); k.castShadow = b === c; this.near.add(k); }
@@ -126,15 +128,17 @@ export class World {
   private terrain(mt: Materials) {
     const t = this.track, g = new PlaneGeometry(1900, 2300, 120, 150); g.rotateX(-Math.PI / 2); const p = g.attributes.position as BufferAttribute, mid = t.main.at(640);
     for (let i = 0; i < p.count; i++) { const x = p.getX(i) + mid.x, z = p.getZ(i) + mid.z; p.setXYZ(i, x, this.landY(x, z).y, z); }
-    g.computeVertexNormals(); const m = new MeshStandardNodeMaterial(), P = (positionWorld as N).xz as N, n = (k: number) => texture(mt.noise, P.mul(1 / k)) as N, big = n(310), mid2 = n(74), fine = n(3.1), gr = n(17); const grass = blend(color(0x4d5a2a), color(0x7c7a3c), big.r) as N, field = blend(grass, color(0x9a8448), smoothstep(0.52, 0.6, big.b)) as N; m.colorNode = blend(field, color(0x323d1f), (smoothstep(0.35, 0.8, mid2.g) as N).mul(0.55)).mul((fine.a as N).mul(0.35).add(0.72)).mul((gr.b as N).mul(0.4).add(0.8)); m.roughness = 1; const k = new Mesh(g, m); k.receiveShadow = true; this.far.add(k);
+    g.computeVertexNormals(); const m = new MeshStandardNodeMaterial(), P = (positionWorld as N).xz as N, n = (k: number) => texture(mt.noise, P.mul(1 / k)) as N, big = n(310), mid2 = n(74), fine = n(3.1), gr = n(17); const grass = blend(color(0x4d5a2a), color(0x7c7a3c), big.r) as N, field = blend(grass, color(0x9a8448), smoothstep(0.52, 0.6, big.b)) as N; m.colorNode = blend(field, color(0x323d1f), (smoothstep(0.35, 0.8, mid2.g) as N).mul(0.55)).mul((fine.a as N).mul(0.35).add(0.72)).mul((gr.b as N).mul(0.4).add(0.8)); { const S = mt.season.at() as N, c = m.colorNode as N, l = c.dot(vec3(0.3, 0.6, 0.1)) as N; let q: N = blend(c, vec3(0.2, 0.34, 0.07).mul(l.mul(5.4)), S.b.mul(0.75)); q = blend(q, vec3(0.5, 0.26, 0.08).mul(l.mul(4.6)), S.g.mul(0.8)); m.colorNode = blend(q, SNOW, smoothstep(0.1, 0.5, S.r.sub((gr.b as N).mul(0.32)))); }
+    m.roughness = 1; const k = new Mesh(g, m); k.receiveShadow = true; this.far.add(k);
   }
   /** Photoscanned trees as camera-facing cards with baked normals. They stay at least 20 m from the road. */
   async buildTrees(a: Assets) {
     const [col, nor] = await Promise.all([a.texture('trees_d', true), a.texture('trees_n')]), t = this.track, r = rng(61), o: number[] = [], c: number[] = [], houses = this.houses, mid = t.main.at(640), bank = (al: number) => Math.abs(Math.abs(al) - 66) < 9, max = this.q.name === 'dev' ? 260 : 1500;
     for (let i = 0; i < 16000 && c.length / 2 < max; i++) { const near = i < 9000, x = mid.x + (r() - 0.5) * (near ? 900 : 1700), z = mid.z + (r() - 0.5) * (near ? 1500 : 2100), l = this.landY(x, z), hw = t.main.at(l.s).hw; if (l.dist < hw + 21 || l.riv > 0.5) continue; const grove = Math.sin(x * 0.021) + Math.sin(z * 0.017 + x * 0.008) + Math.sin(x * 0.006 - z * 0.011); if (grove < (bank(l.al) ? -1.2 : l.dist < 120 ? 0.2 : 0.75)) continue; if (houses.some((h) => (h[0] - x) ** 2 + (h[1] - z) ** 2 < (h[2] + 3.6) ** 2)) continue; o.push(x, l.y - 0.3, z, 8 + r() * 6); c.push(Math.floor(r() * 6), 0.75 + r() * 0.45); }
+    for (const q of this.decor.trees) { let y = 0.75; do y = 0.78 + r() * 0.4; while ((y * 37) % 1 < 0.64); o.push(q.p.x, q.p.y - 0.1, q.p.z, q.h); c.push(Math.floor(r() * 6), y); }
     const g = new InstancedBufferGeometry(); const q = new PlaneGeometry(1, 1).translate(0, 0.5, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('normal', q.attributes.normal); g.setAttribute('uv', q.attributes.uv); g.instanceCount = c.length / 2; g.setAttribute('tree', new InstancedBufferAttribute(new Float32Array(o), 4)); g.setAttribute('kind', new InstancedBufferAttribute(new Float32Array(c), 2));
     const m = new MeshStandardNodeMaterial(), T = attribute('tree', 'vec4') as N, K = attribute('kind', 'vec2') as N, to = (cameraPosition as N).xz.sub(T.xz).normalize() as N, right = vec3(to.y, 0, to.x.negate()) as N, sway = (sin(uTime.mul(1.1).add(T.x)) as N).mul(0.012).mul((positionLocal as N).y); m.positionNode = T.xyz.add(right.mul((positionLocal as N).x.add(sway).mul(T.w))).add(vec3(0, 1, 0).mul((positionLocal as N).y.mul(T.w)));
-    const U = vec2((uv() as N).x.mul(0.96).add(0.02).add(K.x).div(6), (uv() as N).y) as N, s = texture(col, U) as N, nn = (texture(nor, U) as N).xyz.mul(2).sub(1).normalize() as N; m.colorNode = s.rgb.mul(K.y).mul(1.5); m.opacityNode = s.a; m.alphaTest = 0.42; m.roughness = 0.9; m.normalNode = nn; m.emissiveNode = s.rgb.mul(vec3(0.5, 0.42, 0.1)).mul(0.35); m.side = DoubleSide; const k = new Mesh(g, m); k.frustumCulled = false; k.receiveShadow = false; this.far.add(k);
+    const U = vec2((uv() as N).x.mul(0.96).add(0.02).add(K.x).div(6), (uv() as N).y.oneMinus()) as N, s = texture(col, U) as N, nn = (texture(nor, U) as N).xyz.mul(2).sub(1).normalize() as N; m.colorNode = s.rgb.mul(K.y).mul(1.5); m.opacityNode = s.a; m.alphaTest = 0.42; m.roughness = 0.9; m.normalNode = nn; { const S = this.mt.season.at(T.xz) as N, l = s.rgb.dot(vec3(0.33, 0.5, 0.17)) as N, green = smoothstep(0.02, 0.2, s.g.sub(s.r.mul(0.8)).div(s.g.add(0.004))) as N, au = blend(vec3(0.95, 0.36, 0.05), vec3(1, 0.68, 0.1), K.y.sub(0.75).mul(2.2)) as N; let c: N = s.rgb.mul(K.y).mul(1.5); c = blend(c, au.mul(l.mul(8.5).add(0.03)), (smoothstep(0.15, 0.6, S.g) as N).mul(green).mul(0.95)); c = blend(c, vec3(1, 0.62, 0.74).mul(l.mul(7.5).add(0.1)), (smoothstep(0.2, 0.7, S.b) as N).mul(green).mul(smoothstep(0.42, 0.62, fractN(K.y.mul(37))))); c = blend(c, SNOW.mul(l.mul(1.6).add(0.42)), smoothstep(0.2, 0.9, S.r).mul(nn.y.mul(0.5).add(0.62)).clamp(0, 0.9)); m.colorNode = c; m.emissiveNode = c.mul(0.12); } m.side = DoubleSide; const k = new Mesh(g, m); k.frustumCulled = false; k.receiveShadow = false; this.far.add(k);
   }
   private houses: [number, number, number][] = [];
 
@@ -143,23 +147,24 @@ export class World {
   /** Copies of a model. Detailed ones get distance detail; `fixed` keeps plain instancing (for things the game moves every frame). */
   inst(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near, fixed = false): InstancedMesh[] {
     if (!fixed && Lod.worth(parts, ms.length)) { this.lod(parts, ms, shadow, mat, into); return []; }
-    return parts.map((p) => { const m = new InstancedMesh(p.geometry, (mat?.(p) ?? p.material) as never, ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); into.add(m); return m; });
+    return parts.map((p) => { const m = new InstancedMesh(p.geometry, (mat?.(p) ?? this.mt.season.dress(p.material)) as never, ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); into.add(m); return m; });
   }
-  private lod(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near) { const dev = this.q.name === 'dev', u = this.q.name === 'ultra', l = new Lod(parts, ms, (p) => (mat?.(p) ?? p.material) as never, into, { shadow, near: dev ? 13 : u ? 40 : 24, far: ms.length < 3 ? 900 : Math.min(this.q.drawDistance, dev ? 120 : u ? 380 : 230) }); this.lods.push(l); return l; }
+  private lod(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near) { const dev = this.q.name === 'dev', u = this.q.name === 'ultra', l = new Lod(parts, ms, (p) => (mat?.(p) ?? this.mt.season.dress(p.material)) as never, into, { shadow, near: dev ? 13 : u ? 40 : 24, far: ms.length < 3 ? 900 : Math.min(this.q.drawDistance, dev ? 120 : u ? 380 : 230) }); this.lods.push(l); return l; }
   /** Splits a long list along the track so that far groups are culled. */
-  private spread(parts: Part[], items: { s: number; m: Matrix4 }[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null) { const g = new Map<number, Matrix4[]>(); for (const i of items) { const k = Math.floor(i.s / 180); (g.get(k) ?? g.set(k, []).get(k)!).push(i.m); } for (const l of g.values()) this.inst(parts, l, shadow, mat); }
+  spread(parts: Part[], items: { s: number; m: Matrix4 }[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null) { const g = new Map<number, Matrix4[]>(); for (const i of items) { const k = Math.floor(i.s / 180); (g.get(k) ?? g.set(k, []).get(k)!).push(i.m); } for (const l of g.values()) this.inst(parts, l, shadow, mat); }
   at(s: number, d: number, rot = 0, sc = 1, up = 0) { const p = this.track.point(s, d, up); return new Matrix4().compose(p, new Quaternion().setFromAxisAngle(UP, this.track.main.at(s).h + rot), V(sc, sc, sc)); }
 
   async buildLandmarks(a: Assets) {
-    const t = this.track, e = t.main.at(t.main.length), b0 = t.main.at(0), put = async (n: string, x: number, y: number, z: number, h: number, shadow = true) => { const parts = await a.model(n), g = new Group(); for (const p of parts) { const m = new Mesh(p.geometry, p.material); m.castShadow = shadow; m.receiveShadow = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = h; this.far.add(g); return g; };
+    const t = this.track, e = t.main.at(t.main.length), b0 = t.main.at(0), put = async (n: string, x: number, y: number, z: number, h: number, shadow = true) => { const parts = await a.model(n), g = new Group(); for (const p of parts) { const m = new Mesh(p.geometry, this.mt.season.dress(p.material)); m.castShadow = shadow; m.receiveShadow = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = h; this.far.add(g); return g; };
     const f = (s: { x: number; z: number; h: number }, fw: number, l: number) => [s.x + Math.sin(s.h) * fw + Math.cos(s.h) * l, s.z + Math.cos(s.h) * fw - Math.sin(s.h) * l];
     const [cx, cz] = f(e, 26, 0), [kx, kz] = f(b0, -48, 6), [tx, tz] = f(e, 8, 24);
     await Promise.all([put('church', cx, e.y - 0.4, cz, e.h + Math.PI), put('cathedral', kx, b0.y - 1.5, kz, b0.h), put('clocktower', tx, e.y - 0.3, tz, e.h + Math.PI), put('balloon', bx(t, 860, 120)[0], t.main.at(860).y + 62, bx(t, 860, 120)[1], 0.4, false).then((g) => { this.balloon = g; })]);
     function bx(tr: Track, s: number, d: number) { const p = tr.point(s, d); return [p.x, p.z]; }
   }
   async buildProps(a: Assets, race: Race) {
-    const t = this.track, r = rng(21), kinds: ObstacleKind[] = ['stall', 'crate', 'barrel', 'table', 'planter', 'cone', 'basket', 'bicycle'];
-    await Promise.all(kinds.map(async (k) => { const parts = await a.model(k), list = race.props.map((p, i) => (p.kind === k ? i : -1)).filter((i) => i >= 0), lod = this.lod(parts, list.map(() => new Matrix4())); this.props.set(k, { lod, list, off: { stall: 1.2, crate: 0.28, barrel: 0.42, table: 0.42, planter: 0.35, cone: 0.32, basket: 0.2, bicycle: 0.5 }[k as 'stall'] }); }));
+    const t = this.track, r = rng(21), OFF: Partial<Record<ObstacleKind, number>> = { stall: 1.2, crate: 0.28, barrel: 0.42, table: 0.42, planter: 0.35, cone: 0.32, basket: 0.2, bicycle: 0.5, truck: 1.2, van: 1.15, bus: 1.3 };
+    const sets = new Map<string, { model: string; sc: number; off: number; list: number[] }>(); race.props.forEach((p, i) => { const off = OFF[p.kind]; if (off === undefined) return; const o = OBSTACLES[i], [model, sc] = o.model ? [o.model, 1] : (YEAR[monthAt(o.s)].skin?.[p.kind] ?? [p.kind, 1]), k = `${model}|${sc}|${off}`; (sets.get(k) ?? sets.set(k, { model, sc, off, list: [] }).get(k)!).list.push(i); });
+    await Promise.all([...sets.values()].map(async ({ model, sc, off, list }) => { const parts = await a.model(model), lod = this.lod(parts, list.map(() => new Matrix4())); this.props.push({ lod, list, off, sc }); }));
     this.syncProps(race, true);
     const planter = race.props.filter((p) => p.kind === 'planter').map((p) => new Matrix4().makeTranslation(p.p0.x, p.p0.y + 0.2, p.p0.z)); this.inst(await a.model('plant'), planter);
     // trams
@@ -168,31 +173,31 @@ export class World {
     // street furniture along both pavements
     const lamps: { s: number; m: Matrix4 }[] = [], bulbs: Vector3[] = []; for (let s = 14, k = 0; s < t.main.length - 10; s += 23, k++) { const z = t.main.at(s), sd = k % 2 ? 1 : -1; if (s > SHORTCUT.from - 6 && s < SHORTCUT.to + 4 && this.nearCut(s, sd)) continue; const e = z.zone === 'bridge' ? z.hw - 0.4 : z.zone === 'square' ? Math.min(z.hw - 2, 12.5) : z.hw - t.sidewalk(s) + 0.45; if (z.zone === 'stairs') continue; lamps.push({ s, m: this.at(s, sd * e) }); bulbs.push(t.point(s, sd * e, 3.42)); }
     this.spread(await a.model('lamp'), lamps); this.glow(bulbs, 0.55, 0xffc67a, 1.4);
-    const [bench, scooter, kiosk, umbrella, manhole, foodcart, statue1, statue2, fountain, horse, carriage] = await Promise.all(['bench', 'scooter', 'kiosk', 'umbrella', 'manhole', 'foodcart', 'statue1', 'statue2', 'fountain', 'horse', 'carriage'].map((n) => a.model(n)));
+    const [bench, scooter, kiosk, umbrella, manhole, foodcart, statue1, statue2, horse, carriage] = await Promise.all(['bench', 'scooter', 'kiosk', 'umbrella', 'manhole', 'foodcart', 'statue1', 'statue2', 'horse', 'carriage'].map((n) => a.model(n)));
     const side = (z: number, sd: number, gap = 0.45) => sd * (t.main.at(z).hw - gap), rot = (sd: number) => (sd > 0 ? -Math.PI / 2 : Math.PI / 2);
     this.spread(bench, [32, 128, 246, 312, 742, 1066].map((s, i) => ({ s, m: this.at(s, side(s, i % 2 ? 1 : -1, 0.5), rot(i % 2 ? 1 : -1)) }))); this.spread(scooter, [[88, -1], [226, 1], [300, 1], [708, 1], [1026, -1]].map(([s, sd]) => ({ s, m: this.at(s, side(s, sd, 0.85), 0.25) }))); this.spread(kiosk, [{ s: 262, m: this.at(262, side(262, 1, 1.1), rot(1)) }, { s: 1172, m: this.at(1172, 23, rot(1)) }]);
     this.spread(foodcart, [{ s: 26, m: this.at(26, 7.6, rot(1)) }, { s: 1178, m: this.at(1178, -17, rot(-1)) }, { s: 1190, m: this.at(1190, 18.5, rot(1)) }]); this.spread(umbrella, [96, 172, 352, 726, 960].map((s, i) => { const o = race.props.find((p) => p.kind === 'table' && Math.abs(t.main.project(p.p0.x, p.p0.z).s - s) < 2), p = o ? o.p0 : t.point(s, 0); void i; return { s, m: new Matrix4().compose(p.clone().add(V(0, -0.42, 0)), new Quaternion(), V(1, 1, 1)) }; }));
     const mh: { s: number; m: Matrix4 }[] = []; for (let s = 38; s < 1200; s += 31 + r() * 22) if (t.main.at(s).zone !== 'stairs' && t.main.at(s).zone !== 'bridge') { const n = t.main.at(s).slope, m = this.at(s, (r() - 0.5) * 4 - 1.6, 0, 1, -0.012); m.multiply(new Matrix4().makeRotationX(Math.atan(n))); mh.push({ s, m }); } this.spread(manhole, mh, false);
     for (const [k, parts] of [statue1, statue2].entries()) this.inst(parts, this.statues.filter((q) => q.k === k).map((q) => new Matrix4().compose(q.p, new Quaternion().setFromAxisAngle(UP, q.h), V(1, 1, 1))));
-    this.inst(fountain, [this.at(1262, 0, 0, 1.25)]); this.inst(horse, [this.at(1196, -21, rot(-1), 1, 0)]); this.inst(carriage, [this.at(1158, -20, 0.5)]);
+    this.inst(horse, [this.at(1196, -21, rot(-1), 1, 0)]); this.inst(carriage, [this.at(1158, -20, 0.5)]);
     // goods on the stalls
     const apple = await a.model('apple'), ap: Matrix4[] = []; for (const p of race.props) if (p.kind === 'stall') { const q = p.body.rotation(), qq = new Quaternion(q.x, q.y, q.z, q.w); for (let i = 0; i < 46; i++) { const l = V(-0.95 + r() * 1.9, -0.05 + r() * 0.1, 0.35 + r() * 0.5).applyQuaternion(qq).add(p.p0); ap.push(new Matrix4().compose(l, new Quaternion().setFromAxisAngle(V(r(), r(), r()).normalize(), r() * 6), V(1.5, 1.5, 1.5))); } } this.inst(apple, ap, false);
     await this.buildPickups(a, race);
   }
-  private nearCut(s: number, sd: number) { const p = this.track.point(s, sd * this.track.main.at(s).hw), c = this.track.cut.project(p.x, p.z); return Math.abs(c.d) < SHORTCUT.hw + 1.2; }
+  nearCut(s: number, sd: number) { const p = this.track.point(s, sd * this.track.main.at(s).hw), c = this.track.cut.project(p.x, p.z); return Math.abs(c.d) < SHORTCUT.hw + 1.2; }
   glow(ps: Vector3[], size: number, hex: number, k: number) {
-    const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }); const d = (uv() as N).sub(0.5).length().mul(2) as N; m.colorNode = vec4(color(hex).mul(k), smoothstep(1, 0, d).pow(2.4)); for (const p of ps) { const s = new Sprite(m); s.position.copy(p); s.scale.setScalar(size); this.near.add(s); }
+    const m = new SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }); const d = (uv() as N).sub(0.5).length().mul(2) as N; m.colorNode = vec4(color(hex).mul(k).mul(blend(1, 1.8, uDusk)), smoothstep(1, 0, d).pow(2.4)); for (const p of ps) { const s = new Sprite(m); s.position.copy(p); s.scale.setScalar(size); this.near.add(s); }
   }
   private async buildPickups(a: Assets, race: Race) {
     const ids = [...new Set(race.pickups.map((p) => p.def.item))], models = new Map(await Promise.all(ids.map(async (i) => [i, await a.model(ITEMS[i].model)] as const)));
     const ringM = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending }); const u = (uv() as N).sub(0.5).length().mul(2) as N; ringM.colorNode = (vec4 as N)(color(0xffb53a).mul(2.2), smoothstep(1, 0.9, u).mul(smoothstep(0.72, 0.9, u)).mul((sin(uTime.mul(5)) as N).mul(0.2).add(0.75)));
     const beamM = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending }); beamM.colorNode = vec4(color(0xffb861), (smoothstep(1, 0, (uv() as N).y) as N).pow(1.6).mul(0.17)); const beam = new CylinderGeometry(0.85, 0.85, 3.4, 24, 1, true).translate(0, 1.7, 0), ring = new CircleGeometry(1.05, 40).rotateX(-Math.PI / 2), pal = new BoxGeometry(1.1, 0.12, 0.9).translate(0, 0.06, 0); const palM = new MeshStandardNodeMaterial({ color: new Color(0x8a6a45), roughness: 0.9 });
-    for (const p of race.pickups) { const g = new Group(), d = ITEMS[p.def.item]; for (const q of models.get(p.def.item)!) { const m = new Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; m.position.y = 0.12; m.rotation.y = Math.PI; g.add(m); } const pm = new Mesh(pal, palM); pm.scale.set(Math.max(1, d.size[0] / 1.1), 1, 1); pm.castShadow = pm.receiveShadow = true; const rm = new Mesh(ring, ringM), bm = new Mesh(beam, beamM); rm.position.y = 0.05; this.rings.push(rm); g.add(pm, rm, bm); g.position.copy(p.p); const br = p.id >= 27, pt = br ? this.track.cut.at(p.def.s) : this.track.main.at(p.def.s); g.quaternion.setFromAxisAngle(UP, pt.h).multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), Math.atan(pt.slope))); this.pickupMeshes.push(g); this.near.add(g); }
+    for (const p of race.pickups) { const g = new Group(), d = ITEMS[p.def.item]; for (const q of models.get(p.def.item)!) { const m = new Mesh(q.geometry, q.material); m.castShadow = m.receiveShadow = true; m.position.y = 0.12; m.rotation.y = Math.PI; g.add(m); } const pm = new Mesh(pal, palM); pm.scale.set(Math.max(1, d.size[0] / 1.1), 1, 1); pm.castShadow = pm.receiveShadow = true; const rm = new Mesh(ring, ringM), bm = new Mesh(beam, beamM); rm.position.y = 0.05; this.rings.push(rm); g.add(pm, rm, bm); g.position.copy(p.p); const br = p.id >= PICKUPS.length, pt = br ? this.track.cut.at(p.def.s) : this.track.main.at(p.def.s); g.quaternion.setFromAxisAngle(UP, pt.h).multiply(new Quaternion().setFromAxisAngle(V(1, 0, 0), Math.atan(pt.slope))); this.pickupMeshes.push(g); this.near.add(g); }
   }
   async buildCrowd(a: Assets) {
     const t = this.track, r = rng(31), names = ['p_tourist', 'p_photographer', 'p_waiter', 'p_chef', 'p_oldman', 'p_redhead', 'p_youngman'], lists = names.map(() => [] as { s: number; m: Matrix4 }[]);
     const add = (s: number, d: number, face: number, k = Math.floor(r() * names.length)) => lists[k].push({ s, m: this.at(s, d, face + (r() - 0.5) * 0.7, 0.95 + r() * 0.09) }), inn = (d: number) => (d > 0 ? -Math.PI / 2 : Math.PI / 2);
-    for (let s = 24; s < 1130; s += (7 + r() * 11) / this.q.crowd) { const z = t.main.at(s).zone; if (z === 'stairs' || (z === 'lane' && this.nearCut(s, 1)) || (z === 'lane' && this.nearCut(s, -1))) continue; const sd = r() < 0.5 ? 1 : -1, d = sd * (t.main.at(s).hw - 0.55 - r() * 0.4); add(s, d, inn(d)); if (r() < 0.4) add(s + 0.9, d * 0.985, inn(d)); }
+    for (let s = 24; s < 1130; s += (7 + r() * 11) / this.q.crowd) { const z = t.main.at(s).zone; if (z === 'stairs' || (z === 'lane' && this.nearCut(s, 1)) || (z === 'lane' && this.nearCut(s, -1))) continue; const sd = r() < 0.5 ? 1 : -1, d = sd * (t.main.at(s).hw - 0.55 - r() * 0.4); if (this.decor.taken.some((q) => q[1] === sd && Math.abs(q[0] - s - 0.4) < q[2] + 0.8)) continue; add(s, d, inn(d)); if (r() < 0.4) add(s + 0.9, d * 0.985, inn(d)); }
     for (const sd of [1, -1]) for (let s = 1151; s < t.finish + 22; s += 0.85 / this.q.crowd) for (const row of [10.4, 11.3]) if (r() < 0.8) add(s + r() * 0.4, sd * (row + r() * 0.4), sd > 0 ? -Math.PI / 2 : Math.PI / 2);
     await Promise.all(names.map(async (n, i) => { const parts = await a.model(n); this.spread(parts, lists[i], this.q.name !== 'dev', (p) => { const m = new MeshStandardNodeMaterial(); m.map = p.material.map; m.normalMap = p.material.normalMap; m.roughnessMap = p.material.roughnessMap; m.roughness = 1; m.metalness = 0; const ph = attribute('ph', 'float') as N, b = (sin(uTime.mul(6.5).add(ph) as N) as N).abs().mul(0.09), sw = (sin(uTime.mul(3.1).add(ph) as N) as N).mul(0.012); void sw; m.positionNode = (positionLocal as N).add(vec3(0, b, 0)); return m; }); }));
     this.inst(await a.model('p_accordion'), [this.at(724, -4.5, Math.PI / 2), this.at(30, -7.4, Math.PI / 2)]); this.inst(await a.model('dog'), [this.at(131, 5.6, -1.9), this.at(727.5, -4.9, 1.4), this.at(1060, -6, 1.2)]);
@@ -201,9 +206,9 @@ export class World {
   }
 
   // ---------------------------------------------------------------- per frame
-  private mm = new Matrix4(); private qq = new Quaternion(); private one = V(1, 1, 1); private pp = V(0, 0, 0);
+  private mm = new Matrix4(); private qq = new Quaternion(); private one = V(1, 1, 1); private sv = V(1, 1, 1); private pp = V(0, 0, 0);
   syncProps(race: Race, all = false) {
-    for (const { lod, list, off } of this.props.values()) { list.forEach((id, i) => { const p = race.props[id]; if (!all && !p.moved) return; const b = p.body.translation(), q = p.body.rotation(); this.qq.set(q.x, q.y, q.z, q.w); this.pp.set(0, -off, 0).applyQuaternion(this.qq).add(b as Vector3); lod.ms[i].compose(this.pp, this.qq, this.one); lod.dirty = true; }); }
+    for (const { lod, list, off, sc } of this.props) { list.forEach((id, i) => { const p = race.props[id]; if (!all && !p.moved) return; const b = p.body.translation(), q = p.body.rotation(); this.qq.set(q.x, q.y, q.z, q.w); this.pp.set(0, -off, 0).applyQuaternion(this.qq).add(b as Vector3); lod.ms[i].compose(this.pp, this.qq, this.sv.setScalar(sc)); lod.dirty = true; }); }
   }
   update(dt: number, race: Race | null, focus: Vector3, time: number, eye = focus) {
     for (const l of this.lods) l.update(eye);

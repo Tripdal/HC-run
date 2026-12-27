@@ -21,6 +21,7 @@ export const OBSTACLE_SHAPES: Record<ObstacleKind, { half: [number, number, numb
   bollard: { half: [0.14, 0.45, 0.14], mass: 0 }, table: { half: [0.75, 0.42, 0.75], mass: 14 }, planter: { half: [0.45, 0.35, 0.45], mass: 0 },
   cone: { half: [0.17, 0.32, 0.17], mass: 2.5 }, parkedTram: { half: [1.15, 1.6, 4.4], mass: 0 }, fountain: { half: [2.2, 1.2, 2.2], mass: 0 },
   basket: { half: [0.26, 0.2, 0.26], mass: 4 }, bicycle: { half: [0.18, 0.5, 0.85], mass: 13 }, statue: { half: [0.8, 2, 0.8], mass: 0 }, lamp: { half: [0.1, 2, 0.1], mass: 0 },
+  truck: { half: [0.9, 1.2, 1.45], mass: 0 }, van: { half: [1.08, 1.15, 2.55], mass: 0 }, bus: { half: [1.06, 1.3, 3.5], mass: 0 },
 };
 export interface PropBody { kind: ObstacleKind; body: RAPIER.RigidBody; moved: boolean; p0: Vector3 }
 export interface Loose { item: ItemId; body: RAPIER.RigidBody; born: number; id: number }

@@ -1,13 +1,14 @@
-/** Neutral placeholder branding. Swap name, logo and colours here after approval; nothing else needs to change. */
+/** Name, logo and colours. The logo files are the official ones from homecredit.cz: never redraw, recolour or crop them. */
 export const brand = {
-  name: 'Cart Chaos',
-  short: 'CC',
-  /** Path to an SVG/PNG in public/, or null for the text logo. */
-  logo: null as string | null,
-  accent: '#e4572e',
-  accentHex: 0xb8351c,
-  accentDark: '#a83415',
-  ink: '#1d1a17',
-  paper: '#fbf4e6',
-  gold: '#f2b84b',
+  name: 'Home Credit eShop Run',
+  /** second part of the name, written next to the logo */
+  title: 'eShop Run',
+  /** colour logo with its protected margin, for white surfaces (files in public/) */
+  logo: 'brand/HC_2radkove_bar_RGB.svg' as string | null,
+  accent: '#e11931',
+  accentHex: 0xe11931,
+  accentDark: '#b10f24',
+  ink: '#202020',
+  paper: '#ffffff',
+  gold: '#ffdf43',
 };

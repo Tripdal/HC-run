@@ -15,7 +15,7 @@ type N = any;
 
 /** Scene -> AO -> reflections -> light shafts -> TAA -> motion blur -> (depth of field) -> bloom -> tone map -> grade -> FXAA. */
 export class Post {
-  uBlur = uniform(0.5); uShaft = uniform(0); uSun = uniform(new Vector2(0.5, 0.5)); uFocus = uniform(4); uFocal = uniform(4); uBokeh = uniform(2.2); uFlash = uniform(0); uVig = uniform(0.32); uSat = uniform(1.08);
+  uBlur = uniform(0.3); uShaft = uniform(0); uSun = uniform(new Vector2(0.5, 0.5)); uFocus = uniform(4); uFocal = uniform(4); uBokeh = uniform(2.2); uFlash = uniform(0); uVig = uniform(0.32); uSat = uniform(1.08);
   private main: RenderPipeline; private cine: RenderPipeline | null = null; useCine = false; private cam: PerspectiveCamera; private tmp = new Vector3();
   constructor(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera, q: Quality) {
     this.cam = camera; const sp = pass(scene, camera) as N; const targets: N = { output }; if (q.motionBlur || q.taa) targets.velocity = velocity; if (q.ssr) { targets.normal = packNormalToRGB(normalView); targets.mr = vec2(metalness, roughness); }
@@ -36,9 +36,9 @@ export class Post {
     this.main = make(blur(c)); if (q.name !== 'dev') this.cine = make(dof(blur(c), viewZ, this.uFocus as N, this.uFocal as N, this.uBokeh as N)); void uv;
   }
   /** Call after a camera cut: no blur and no history between two different shots. */
-  cutFrames = 0;
-  render(sun: Vector3) { this.uBlur.value = this.cutFrames > 0 ? 0 : 0.5; if (this.cutFrames > 0) this.cutFrames--;
-    this.cam.updateMatrixWorld(); const p = this.tmp.copy(sun).multiplyScalar(1000).add(this.cam.position).project(this.cam); this.uSun.value.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); const f = this.cam.getWorldDirection(new Vector3()).dot(sun); this.uShaft.value = Math.max(0, f - 0.25) * 0.2;
+  cutFrames = 0; /** strength of the sun, for the light shafts */ sunK = 1;
+  render(sun: Vector3) { this.uBlur.value = this.cutFrames > 0 ? 0 : 0.3; if (this.cutFrames > 0) this.cutFrames--;
+    this.cam.updateMatrixWorld(); const p = this.tmp.copy(sun).multiplyScalar(1000).add(this.cam.position).project(this.cam); this.uSun.value.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); const f = this.cam.getWorldDirection(new Vector3()).dot(sun); this.uShaft.value = Math.max(0, f - 0.25) * 0.2 * this.sunK;
     (this.useCine && this.cine ? this.cine : this.main).render();
   }
 }

@@ -1,0 +1,10 @@
+import { describe, expect, it } from 'vitest'; import { existsSync } from 'node:fs';
+import { monthAt, monthMix, YEAR } from '../src/config/year.ts'; import { OBSTACLES, PICKUPS, RAMPS } from '../src/config/track.ts'; import { ITEMS } from '../src/config/items.ts'; import { lines } from '../src/config/texts.ts'; import { Track } from '../src/sim/Track.ts';
+describe('the year along the track', () => {
+  const finish = new Track().finish;
+  it('has twelve months in order, from January to Christmas before the finish', () => { expect(YEAR).toHaveLength(12); expect(YEAR[0].s).toBe(0); for (let i = 1; i < 12; i++) expect(YEAR[i].s).toBeGreaterThan(YEAR[i - 1].s + 50); expect(monthAt(finish)).toBe(11); expect(finish - YEAR[11].s).toBeGreaterThan(80); });
+  it('sells something in every month', () => { const n = new Array(12).fill(0); for (const p of PICKUPS) n[monthAt(p.s)]++; expect(Math.min(...n)).toBeGreaterThanOrEqual(2); expect(PICKUPS.every((p, i) => p.s < finish && (!i || p.s > PICKUPS[i - 1].s))).toBe(true); });
+  it('changes weather smoothly', () => { let last = 1; for (let s = 0; s < finish; s++) { const [a, b, k] = monthMix(s), v = a.snow + (b.snow - a.snow) * k; expect(Math.abs(v - last)).toBeLessThan(0.08); last = v; } });
+  it('has a joke for every month and a model for everything', () => { for (let i = 0; i < 12; i++) expect((lines as Record<string, { cs: string[] }>)['m' + i].cs.length).toBeGreaterThan(1); const f = (n: string) => existsSync(`public/models/${n}.glb`); for (const i of Object.values(ITEMS)) expect(f(i.model), i.model).toBe(true); for (const m of YEAR) for (const s of Object.values(m.skin ?? {})) expect(f(s![0]), s![0]).toBe(true); for (const o of OBSTACLES) if (o.model) expect(f(o.model)).toBe(true); });
+  it('keeps goods away from obstacles and ramps', () => { for (const p of PICKUPS) { for (const o of OBSTACLES) expect(Math.hypot(p.s - o.s, p.d - o.d), `${p.item}@${p.s} / ${o.kind}@${o.s}`).toBeGreaterThan(1.6); for (const r of RAMPS) expect(p.s < r.s - 2 || p.s > r.s + r.len + 2 || Math.abs(p.d - r.d) > r.w / 2 + 0.6, `${p.item}@${p.s}`).toBe(true); } });
+});

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { ITEMS, type ItemId } from '../config/items.ts';
-import { OBSTACLES, RAMPS, SHORTCUT, TRAM } from '../config/track.ts';
+import { OBSTACLES, PICKUPS, RAMPS, SHORTCUT, TRAM } from '../config/track.ts';
 import { clamp, rng } from './rng.ts';
 import { OBSTACLE_SHAPES, type Input, type Race } from './Race.ts';
 
@@ -14,7 +14,7 @@ export class Bot {
     const st = this.style, v = r.speed, look = 5 + v * 0.62, tr = r.track; let target = 0, best = Infinity;
     const s = r.progress;
     if (r.tower.levels.length < st.want) for (const p of r.pickups) {
-      if (p.taken || p.id >= 27) continue; const ds = p.def.s - s; if (ds < 0.5 || ds > 30) continue;
+      if (p.taken || p.id >= PICKUPS.length) continue; const ds = p.def.s - s; if (ds < 0.5 || ds > 30) continue;
       if (ITEMS[p.def.item].points / ITEMS[p.def.item].mass < st.pick || (st.only && !st.only.includes(p.def.item))) continue;
       if (ds < best) { best = ds; target = p.def.d; }
     }
