@@ -1,0 +1,4 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#15120f;overscroll-behavior:none}
+#app{position:fixed;inset:0;overflow:hidden}
+#app>canvas{position:absolute;inset:0;display:block;touch-action:none}
