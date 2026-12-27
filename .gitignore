@@ -1,12 +1,12 @@
 node_modules/
-dist/
+/dist/
 # Personal data: photos, photo avatars and the database never go to git
-input/
-data/
+/input/
+/data/
 *.local
 .env*
 # raw downloads and intermediates
-assets-src/
+/assets-src/
 tools/.venv/
-shots/
+/shots/
 __pycache__/
