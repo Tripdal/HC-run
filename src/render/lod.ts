@@ -8,7 +8,8 @@ const tris = (g: BufferGeometry) => (g.index ? g.index.count : g.attributes.posi
 /** About ten times lighter version of a model. Shares the vertices, only the triangle list is new. */
 function light(g: BufferGeometry, keep: number): BufferGeometry {
   let o = made.get(g); if (o) return o; const p = g.attributes.position, pos = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { pos[i * 3] = p.getX(i); pos[i * 3 + 1] = p.getY(i); pos[i * 3 + 2] = p.getZ(i); }
-  const idx = new Uint32Array(g.index!.array), want = Math.min(idx.length / 3, Math.max(80, Math.round((idx.length / 3) * keep))) * 3; let [r] = MeshoptSimplifier.simplify(idx, pos, 3, want, 0.12, []); if (r.length > want * 2) [r] = MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, want, 1);
+  const idx = new Uint32Array(g.index!.array), want = Math.min(idx.length / 3, Math.max(80, Math.round((idx.length / 3) * keep))) * 3; const t = g.attributes.uv, uvs = new Float32Array(p.count * 2); if (t) for (let i = 0; i < t.count; i++) { uvs[i * 2] = t.getX(i); uvs[i * 2 + 1] = t.getY(i); }
+  const [r] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, uvs, 2, [0.5, 0.5], null, want, 0.5, ['Permissive']); // may merge across texture seams, but keeps the picture in place
   o = new BufferGeometry(); for (const k of Object.keys(g.attributes)) o.setAttribute(k, g.attributes[k]); o.setIndex(new BufferAttribute(r.slice(), 1)); made.set(g, o); return o;
 }
 /** Many copies of one model: full detail near the player, light version further away, nothing beyond `far`. */
