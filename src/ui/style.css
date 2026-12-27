@@ -23,7 +23,7 @@ h1,h2,.fat{font-weight:800;font-style:italic;letter-spacing:-.01em;line-height:.
 
 /* menu */
 .menu{background:linear-gradient(90deg,rgba(24,17,12,.82) 0,rgba(24,17,12,.55) 34%,transparent 58%)}
-.menu .col{position:absolute;left:var(--safe-l);top:0;bottom:0;width:min(420px,46vw);display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,1.9vh,18px);padding:12px 0 12px clamp(0px,2.4vw,40px);overflow-y:auto;scrollbar-width:none}
+.menu .col{position:absolute;left:var(--safe-l);top:0;bottom:0;width:min(470px,48vw);display:flex;flex-direction:column;justify-content:center;gap:clamp(8px,1.9vh,18px);padding:12px 0 12px clamp(0px,2.4vw,40px);overflow-y:auto;scrollbar-width:none}
 .menu h1{font-size:clamp(40px,min(7.6vw,13.4vh),104px)}
 .menu .sub{font-size:clamp(20px,3.9vh,32px);font-weight:700;line-height:1.1;color:var(--tag);margin:0;text-wrap:balance}
 .field{display:grid;gap:4px}.field>span{font-weight:700;font-size:15px;color:var(--muted)}
