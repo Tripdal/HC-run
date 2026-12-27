@@ -14,7 +14,7 @@ export class AvatarRig {
   private len: Record<string, number> = {}; hipRest = V(); private blink = 2; private swing = 9; private swingSide = 1; private last = -1; pan: Object3D | null = null; private smooth = { lean: 0, pitch: 0, crouch: 0, arms: 0 }; private hand = { Left: V(0.42, 1.05, 0.2), Right: V(-0.42, 1.05, 0.2) };
   height = 1.78; private look = V();
   constructor(source: Group) {
-    this.root = clone(source) as Group; this.root.traverse((o) => { if ((o as Bone).isBone || /^(Hips|Spine|Neck|Head|Left|Right)/.test(o.name)) { if (!this.bones[o.name] && !(o as Mesh).isMesh) this.bones[o.name] = o; } const m = o as SkinnedMesh; if (m.isMesh) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; if (m.morphTargetDictionary) this.morphs.push(m); } });
+    this.root = clone(source) as Group; this.root.traverse((o) => { if ((o as Bone).isBone || /^(Hips|Spine|Neck|Head|Left|Right)/.test(o.name)) { if (!this.bones[o.name] && !(o as Mesh).isMesh) this.bones[o.name] = o; } const m = o as SkinnedMesh; if (m.isMesh) { m.receiveShadow = true; m.castShadow = !m.userData.tips; m.frustumCulled = false; if (m.morphTargetDictionary) this.morphs.push(m); } });
     for (const b of Object.values(this.bones)) this.rest.set(b, { q: b.quaternion.clone(), p: b.position.clone() }); this.root.updateMatrixWorld(true);
     const wp = (n: string) => this.bones[n].getWorldPosition(V()); this.hipRest = wp('Hips'); for (const s of ['Left', 'Right']) { this.len[s + 'Arm'] = wp(s + 'Arm').distanceTo(wp(s + 'ForeArm')); this.len[s + 'ForeArm'] = wp(s + 'ForeArm').distanceTo(wp(s + 'Hand')); this.len[s + 'UpLeg'] = wp(s + 'UpLeg').distanceTo(wp(s + 'Leg')); this.len[s + 'Leg'] = wp(s + 'Leg').distanceTo(wp(s + 'Foot')); }
   }
@@ -27,6 +27,10 @@ export class AvatarRig {
     const A = this.bones[up], B = this.bones[lo], C = this.bones[end], a = A.getWorldPosition(V()), l1 = this.len[up] * this.scale, l2 = this.len[lo] * this.scale, d = target.clone().sub(a), L = Math.min(d.length(), (l1 + l2) * 0.999); d.normalize();
     const x = (l1 * l1 - l2 * l2 + L * L) / (2 * L), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), p = pole.clone().sub(a); p.addScaledVector(d, -p.dot(d)).normalize(); const J = a.clone().addScaledVector(d, x).addScaledVector(p, h);
     this.aim(A, B, J.clone().sub(a)); this.aim(B, C, a.clone().addScaledVector(d, L).sub(J));
+  }
+  /** Raised arms lift the shoulder blade too, otherwise the chest stretches like rubber. */
+  private shrug(s: Side, target: Vector3) {
+    const b = this.bones[s + 'Shoulder'], arm = this.bones[s + 'Arm']; if (!b) return; const a = arm.getWorldPosition(V()), up = Math.max(0, target.clone().sub(a).normalize().y + 0.1), d = a.sub(b.getWorldPosition(V())).normalize(), ax = d.clone().cross(Y).normalize(); this.turn(b, new Quaternion().setFromAxisAngle(ax, up * 0.42));
   }
   private scale = 1;
   private world(p: Vector3, frame: Object3D) { return p.clone().applyMatrix4(frame.matrixWorld); }
@@ -49,7 +53,7 @@ export class AvatarRig {
       if (i.items && panic > 0.4) { t = V(q * 0.36, 1.34 + 0.08 * wob, 0.24); pole = V(q * 1, 1.0, -0.2); } if (i.anim === ANIM.brake) t = V(q * 0.42, 1.08, -0.02); if (air || cheer) { t = V(q * (0.42 + 0.06 * wob), 1.86 + 0.08 * Math.sin(i.time * 12 + q * 2), 0.02); pole = V(q * 1, 1.3, -0.35); } if (push && s === 'Left') t = V(0.62, 0.62 + 0.18 * Math.sin(i.time * 8), 0.15 + 0.3 * Math.cos(i.time * 8));
       const h = this.hand[s]; h.lerp(t, Math.min(1, dt * 12)); let use = h;
       if (s === 'Right' && sw) { const u = this.swing / 0.45, w = u < 0.3 ? u / 0.3 : 1, c = Math.min(1, Math.max(0, (u - 0.3) / 0.4)), a = this.swingSide > 0 ? -1.9 + 3.5 * c : 1.4 - 3.4 * c, arc = V(Math.sin(a) * 0.62 * (this.swingSide > 0 ? 1 : 1), 1.42 - 0.16 * Math.sin(c * Math.PI), -0.12 + Math.cos(a) * 0.55); use = h.clone().lerp(arc, u > 0.85 ? (1 - u) / 0.15 : w); pole = V(-0.8, 0.9, -0.4); }
-      this.limb(s + 'Arm', s + 'ForeArm', s + 'Hand', this.world(use, cart), this.world(pole, cart)); const fist = s === 'Right' && this.pan; this.curl(s, cheer && s === 'Left' ? 0.2 : fist ? 1.3 : 0.75);
+      this.shrug(s, this.world(use, cart)); this.limb(s + 'Arm', s + 'ForeArm', s + 'Hand', this.world(use, cart), this.world(pole, cart)); const fist = s === 'Right' && this.pan; this.curl(s, cheer && s === 'Left' ? 0.2 : fist ? 1.3 : 0.75);
     }
     const f = this.face; Object.assign(f, NEUTRAL); if (panic > 0.5) { f.jawOpen = 0.75 + 0.2 * Math.sin(i.time * 15); f.eyeWide = 1; f.browUp = 1; f.mouthFunnel = 0.3; } else if (air) { f.jawOpen = 0.6; f.mouthSmile = 0.8; f.eyeWide = 0.7; f.browUp = 0.8; } else if (cheer) { f.mouthSmile = 1; f.jawOpen = 0.45; f.browUp = 0.5; } else if (sw) { f.browDown = 1; f.jawOpen = 0.35; f.mouthFrown = 0.6; } else if (i.anim === ANIM.brake) { f.browDown = 0.6; f.mouthFrown = 0.8; f.eyeWide = 0.3; } else { f.mouthSmile = 0.25 + Math.min(0.5, i.speed / 40); f.browDown = 0.15; } this.applyFace(dt);
   }
@@ -58,7 +62,7 @@ export class AvatarRig {
     this.reset(); this.scale = 1; const r = this.root; r.updateMatrixWorld(true); const h = this.hipRest.y, leg = this.len.LeftUpLeg + this.len.LeftLeg, run = i.run, bob = Math.abs(Math.sin(i.phase)) * 0.05 * run; this.bones.Hips.position.y += (-0.05 * run + bob) * (this.bones.Hips.parent === r ? 1 : 1); this.bones.Hips.updateMatrixWorld(true); const X = V(1, 0, 0), Z = V(0, 0, 1);
     this.rot('Spine', X, 0.22 * run + 0.02 * Math.sin(i.time * 1.6), r); this.rot('Spine1', Y, Math.sin(i.phase) * 0.2 * run, r); this.rot('Hips', Y, -Math.sin(i.phase) * 0.12 * run, r); this.rot('Head', Y, Math.sin(i.time * 0.7) * 0.2 * (1 - run), r); this.rot('Spine2', Z, Math.sin(i.time * 9) * 0.05 * i.cheer, r);
     for (const [s, q] of [['Left', 1], ['Right', -1]] as const) { const p = i.phase + (q > 0 ? 0 : Math.PI), fw = Math.sin(p) * 0.42 * run, up = Math.max(0, Math.cos(p)) * 0.34 * run, x = q * (0.1 + 0.02 * (1 - run)); this.limb(s + 'UpLeg', s + 'Leg', s + 'Foot', this.world(V(x, Math.max(0.09, h - leg * 0.985) + up, fw - 0.02), r), this.world(V(q * 0.16, h * 0.6, 2), r));
-      let t = V(q * 0.3, h - 0.02 + 0.22 * run, 0.05 - Math.sin(p) * 0.34 * run), pole = V(q * 0.7, h + 0.1, -1); if (i.reach) t = t.lerp(V(q * 0.2, h + 0.62, 0.55), i.reach); if (i.cheer) { t.lerp(V(q * (0.4 + 0.07 * Math.sin(i.time * 11)), h + 1.02 + 0.08 * Math.sin(i.time * 9 + q), 0.12), i.cheer); pole = V(q * 1.2, h + 0.6, -0.2); } if (i.hold) t = V(q * 0.24, h + 0.28, 0.42); this.limb(s + 'Arm', s + 'ForeArm', s + 'Hand', this.world(t, r), this.world(pole, r)); this.curl(s, 0.5); }
+      let t = V(q * 0.3, h - 0.02 + 0.22 * run, 0.05 - Math.sin(p) * 0.34 * run), pole = V(q * 0.7, h + 0.1, -1); if (i.reach) t = t.lerp(V(q * 0.2, h + 0.62, 0.55), i.reach); if (i.cheer) { t.lerp(V(q * (0.4 + 0.07 * Math.sin(i.time * 11)), h + 1.02 + 0.08 * Math.sin(i.time * 9 + q), 0.12), i.cheer); pole = V(q * 1.2, h + 0.6, -0.2); } if (i.hold) t = V(q * 0.24, h + 0.28, 0.42); this.shrug(s, this.world(t, r)); this.limb(s + 'Arm', s + 'ForeArm', s + 'Hand', this.world(t, r), this.world(pole, r)); this.curl(s, 0.5); }
     const f = this.face; Object.assign(f, NEUTRAL); f.mouthSmile = 0.35 + 0.65 * i.cheer; f.jawOpen = 0.4 * i.cheer + (i.talk ?? 0) * (0.25 + 0.25 * Math.sin(i.time * 19)); f.browUp = 0.4 * i.cheer; f.browDown = 0.5 * run; this.applyFace(dt);
   }
   /** Tumbling body after a crash: bones follow the recorded physics parts. */

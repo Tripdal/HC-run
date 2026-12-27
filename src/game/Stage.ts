@@ -6,6 +6,8 @@ import type { Race } from '../sim/Race.ts';
 import { Assets, type Part } from '../render/assets.ts';
 import { Materials, uTime } from '../render/materials.ts';
 import { World } from '../render/World.ts';
+import { bindRibs } from '../render/skinFix.ts';
+import { softHair } from '../render/hair.ts';
 import { lodReady } from '../render/lod.ts';
 import { Post } from '../render/Post.ts';
 import { Fx } from '../render/Fx.ts';
@@ -45,7 +47,7 @@ export class Stage {
     const [road, square, mosaic, roof, stone, plaster, damaged, planks] = await tex; this.mats.build({ road, square, mosaic, roof, stone, plaster, damaged, planks }); this.world.buildGround(this.mats); await Promise.all([this.world.buildTown(this.mats, tick), sky, items]); this.fx = new Fx(this.mats.noise, this.q.particles); this.scene.add(this.fx.root); await lodReady; await this.world.buildProps(a, race); this.post = new Post(this.renderer, this.scene, this.cam, this.q); this.rig.onCut = () => { this.post.cutFrames = 2; };
   }
   async loadRest() { await Promise.all([this.world.buildLandmarks(this.assets), this.world.buildTrees(this.assets)]); await this.world.buildCrowd(this.assets); }
-  avatarScene(url: string): Promise<Group> { return this.assets.scene(url); }
+  avatarScene(url: string): Promise<Group> { return this.assets.scene(url).then((g) => { softHair(g, !/\.lod\./.test(url) && this.q.name !== 'dev'); bindRibs(g); return g; }); }
 
   render(dt: number, race: Race | null, focus: Vector3) {
     this.time += dt; uTime.value = this.time; this.world.update(dt, race, focus, this.time, this.cam.position); this.fx.update(dt);
