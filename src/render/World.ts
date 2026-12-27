@@ -1,8 +1,9 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, Quaternion, RingGeometry, Shape, Sprite, SpriteNodeMaterial, SphereGeometry, Vector2, Vector3 } from 'three/webgpu';
-import { attribute, cameraPosition, vec2, float, instanceIndex, positionLocal, sin, smoothstep, uv, vec3, vec4, texture, positionWorld, mix, color } from 'three/tsl';
+import { attribute, cameraPosition, vec2, positionLocal, sin, smoothstep, uv, vec3, vec4, texture, positionWorld, mix, color } from 'three/tsl';
 import type { Assets, Part } from './assets.ts';
 import type { Materials } from './materials.ts';
 import { uTime } from './materials.ts';
+import { Lod } from './lod.ts';
 import { archPath, MeshBuilder } from './MeshBuilder.ts';
 import { buildHouse, TownBuilders } from './house.ts';
 import { planBackRows, planTown } from './townPlan.ts';
@@ -23,7 +24,7 @@ const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
 export class World {
   root = new Group(); near = new Group(); far = new Group(); track: Track; q: Quality;
-  private props = new Map<ObstacleKind, { meshes: InstancedMesh[]; list: number[]; off: number }>(); private pickupMeshes: Group[] = []; tram = new Group(); private rings: Mesh[] = [];
+  private props = new Map<ObstacleKind, { lod: Lod; list: number[]; off: number }>(); private pickupMeshes: Group[] = []; tram = new Group(); private rings: Mesh[] = [];
   private balloon: Object3D | null = null; private pigeons: { mesh: InstancedMesh[]; p: Vector3[]; v: Vector3[]; t: number[] } | null = null;
   constructor(track: Track, q: Quality) { this.track = track; this.q = q; this.root.add(this.near, this.far); }
 
@@ -138,9 +139,13 @@ export class World {
   private houses: [number, number, number][] = [];
 
   // ---------------------------------------------------------------- props
-  inst(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near) {
+  private lods: Lod[] = [];
+  /** Copies of a model. Detailed ones get distance detail; `fixed` keeps plain instancing (for things the game moves every frame). */
+  inst(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near, fixed = false): InstancedMesh[] {
+    if (!fixed && Lod.worth(parts, ms.length)) { this.lod(parts, ms, shadow, mat, into); return []; }
     return parts.map((p) => { const m = new InstancedMesh(p.geometry, (mat?.(p) ?? p.material) as never, ms.length); ms.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); into.add(m); return m; });
   }
+  private lod(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near) { const dev = this.q.name === 'dev', u = this.q.name === 'ultra', l = new Lod(parts, ms, (p) => (mat?.(p) ?? p.material) as never, into, { shadow, near: dev ? 13 : u ? 40 : 24, far: ms.length < 3 ? 900 : Math.min(this.q.drawDistance, dev ? 120 : u ? 380 : 230) }); this.lods.push(l); return l; }
   /** Splits a long list along the track so that far groups are culled. */
   private spread(parts: Part[], items: { s: number; m: Matrix4 }[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null) { const g = new Map<number, Matrix4[]>(); for (const i of items) { const k = Math.floor(i.s / 180); (g.get(k) ?? g.set(k, []).get(k)!).push(i.m); } for (const l of g.values()) this.inst(parts, l, shadow, mat); }
   at(s: number, d: number, rot = 0, sc = 1, up = 0) { const p = this.track.point(s, d, up); return new Matrix4().compose(p, new Quaternion().setFromAxisAngle(UP, this.track.main.at(s).h + rot), V(sc, sc, sc)); }
@@ -154,7 +159,7 @@ export class World {
   }
   async buildProps(a: Assets, race: Race) {
     const t = this.track, r = rng(21), kinds: ObstacleKind[] = ['stall', 'crate', 'barrel', 'table', 'planter', 'cone', 'basket', 'bicycle'];
-    await Promise.all(kinds.map(async (k) => { const parts = await a.model(k), list = race.props.map((p, i) => (p.kind === k ? i : -1)).filter((i) => i >= 0), ms = this.inst(parts, list.map(() => new Matrix4())); for (const m of ms) m.frustumCulled = false; this.props.set(k, { meshes: ms, list, off: { stall: 1.2, crate: 0.28, barrel: 0.42, table: 0.42, planter: 0.35, cone: 0.32, basket: 0.2, bicycle: 0.5 }[k as 'stall'] }); }));
+    await Promise.all(kinds.map(async (k) => { const parts = await a.model(k), list = race.props.map((p, i) => (p.kind === k ? i : -1)).filter((i) => i >= 0), lod = this.lod(parts, list.map(() => new Matrix4())); this.props.set(k, { lod, list, off: { stall: 1.2, crate: 0.28, barrel: 0.42, table: 0.42, planter: 0.35, cone: 0.32, basket: 0.2, bicycle: 0.5 }[k as 'stall'] }); }));
     this.syncProps(race, true);
     const planter = race.props.filter((p) => p.kind === 'planter').map((p) => new Matrix4().makeTranslation(p.p0.x, p.p0.y + 0.2, p.p0.z)); this.inst(await a.model('plant'), planter);
     // trams
@@ -189,18 +194,19 @@ export class World {
     const add = (s: number, d: number, face: number, k = Math.floor(r() * names.length)) => lists[k].push({ s, m: this.at(s, d, face + (r() - 0.5) * 0.7, 0.95 + r() * 0.09) }), inn = (d: number) => (d > 0 ? -Math.PI / 2 : Math.PI / 2);
     for (let s = 24; s < 1130; s += (7 + r() * 11) / this.q.crowd) { const z = t.main.at(s).zone; if (z === 'stairs' || (z === 'lane' && this.nearCut(s, 1)) || (z === 'lane' && this.nearCut(s, -1))) continue; const sd = r() < 0.5 ? 1 : -1, d = sd * (t.main.at(s).hw - 0.55 - r() * 0.4); add(s, d, inn(d)); if (r() < 0.4) add(s + 0.9, d * 0.985, inn(d)); }
     for (const sd of [1, -1]) for (let s = 1151; s < t.finish + 22; s += 0.85 / this.q.crowd) for (const row of [10.4, 11.3]) if (r() < 0.8) add(s + r() * 0.4, sd * (row + r() * 0.4), sd > 0 ? -Math.PI / 2 : Math.PI / 2);
-    await Promise.all(names.map(async (n, i) => { const parts = await a.model(n); this.spread(parts, lists[i], this.q.name !== 'dev', (p) => { const m = new MeshStandardNodeMaterial(); m.map = p.material.map; m.normalMap = p.material.normalMap; m.roughnessMap = p.material.roughnessMap; m.roughness = 1; m.metalness = 0; const ph = float(instanceIndex).mul(1.93), b = (sin(uTime.mul(6.5).add(ph)) as N).abs().mul(0.09), sw = (sin(uTime.mul(3.1).add(ph)) as N).mul(0.012); void sw; m.positionNode = (positionLocal as N).add(vec3(0, b, 0)); return m; }); }));
+    await Promise.all(names.map(async (n, i) => { const parts = await a.model(n); this.spread(parts, lists[i], this.q.name !== 'dev', (p) => { const m = new MeshStandardNodeMaterial(); m.map = p.material.map; m.normalMap = p.material.normalMap; m.roughnessMap = p.material.roughnessMap; m.roughness = 1; m.metalness = 0; const ph = attribute('ph', 'float') as N, b = (sin(uTime.mul(6.5).add(ph) as N) as N).abs().mul(0.09), sw = (sin(uTime.mul(3.1).add(ph) as N) as N).mul(0.012); void sw; m.positionNode = (positionLocal as N).add(vec3(0, b, 0)); return m; }); }));
     this.inst(await a.model('p_accordion'), [this.at(724, -4.5, Math.PI / 2), this.at(30, -7.4, Math.PI / 2)]); this.inst(await a.model('dog'), [this.at(131, 5.6, -1.9), this.at(727.5, -4.9, 1.4), this.at(1060, -6, 1.2)]);
     // pigeons that take off when the cart comes
-    const parts = await a.model('pigeon'), P: Vector3[] = []; for (const [s, d] of [[52, 0], [232, -1], [610, 2], [850, -2], [1150, 3]]) for (let i = 0; i < 9; i++) P.push(t.point(s + r() * 5, d + (r() - 0.5) * 5)); const mesh = this.inst(parts, P.map((p) => new Matrix4().makeTranslation(p.x, p.y, p.z)), false); for (const m of mesh) m.frustumCulled = false; this.pigeons = { mesh, p: P, v: P.map(() => V(0, 0, 0)), t: P.map(() => -1) };
+    const parts = await a.model('pigeon'), P: Vector3[] = []; for (const [s, d] of [[52, 0], [232, -1], [610, 2], [850, -2], [1150, 3]]) for (let i = 0; i < 9; i++) P.push(t.point(s + r() * 5, d + (r() - 0.5) * 5)); const mesh = this.inst(parts, P.map((p) => new Matrix4().makeTranslation(p.x, p.y, p.z)), false, undefined, this.near, true); for (const m of mesh) m.frustumCulled = false; this.pigeons = { mesh, p: P, v: P.map(() => V(0, 0, 0)), t: P.map(() => -1) };
   }
 
   // ---------------------------------------------------------------- per frame
   private mm = new Matrix4(); private qq = new Quaternion(); private one = V(1, 1, 1); private pp = V(0, 0, 0);
   syncProps(race: Race, all = false) {
-    for (const { meshes, list, off } of this.props.values()) { let touched = false; list.forEach((id, i) => { const p = race.props[id]; if (!all && !p.moved) return; const b = p.body.translation(), q = p.body.rotation(); this.qq.set(q.x, q.y, q.z, q.w); this.pp.set(0, -off, 0).applyQuaternion(this.qq).add(b as Vector3); this.mm.compose(this.pp, this.qq, this.one); for (const m of meshes) m.setMatrixAt(i, this.mm); touched = true; }); if (touched) for (const m of meshes) m.instanceMatrix.needsUpdate = true; }
+    for (const { lod, list, off } of this.props.values()) { list.forEach((id, i) => { const p = race.props[id]; if (!all && !p.moved) return; const b = p.body.translation(), q = p.body.rotation(); this.qq.set(q.x, q.y, q.z, q.w); this.pp.set(0, -off, 0).applyQuaternion(this.qq).add(b as Vector3); lod.ms[i].compose(this.pp, this.qq, this.one); lod.dirty = true; }); }
   }
-  update(dt: number, race: Race | null, focus: Vector3, time: number) {
+  update(dt: number, race: Race | null, focus: Vector3, time: number, eye = focus) {
+    for (const l of this.lods) l.update(eye);
     if (race) { this.syncProps(race); race.pickups.forEach((p, i) => { const g = this.pickupMeshes[i]; if (g) g.visible = !p.taken && Math.abs(p.def.s - race.progress) < 190; }); this.setTram(race.tram.active, race.tram.p, race.tram.h); }
     if (this.balloon) { this.balloon.position.y += Math.sin(time * 0.3) * 0.004; this.balloon.rotation.y += dt * 0.03; }
     const g = this.pigeons; if (g) { let ch = false; g.p.forEach((p, i) => { if (g.t[i] < 0) { if (p.distanceToSquared(focus) < 110) { g.t[i] = 0; const a = i * 2.4; g.v[i].set(Math.cos(a) * 4, 4.5 + (i % 5) * 0.6, Math.sin(a) * 4); } return; } if (g.t[i] > 6) return; g.t[i] += dt; p.addScaledVector(g.v[i], dt); this.qq.setFromAxisAngle(UP, Math.atan2(g.v[i].x, g.v[i].z)); this.mm.compose(p, this.qq, this.one); this.mm.multiply(new Matrix4().makeRotationZ(Math.sin(g.t[i] * 34 + i) * 0.7)); for (const m of g.mesh) m.setMatrixAt(i, this.mm); ch = true; }); if (ch) for (const m of g.mesh) m.instanceMatrix.needsUpdate = true; }

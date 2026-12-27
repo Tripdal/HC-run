@@ -20,12 +20,14 @@ export class Ghosts {
   clear() { for (const g of this.list) { g.view.dispose(); g.label.remove(); } this.list = []; }
   visible(on: boolean) { for (const g of this.list) { g.view.root.visible = g.view.loose.visible = on; if (!on) g.label.style.opacity = '0'; } }
   update(time: number, dt: number, cam: PerspectiveCamera, me: Vector3) {
-    const far = 160; for (const g of this.list) {
+    const far = 160, shown: { g: Ghost; x: number; y: number; d: number }[] = []; for (const g of this.list) {
       sampleRun(g.g.run, time, g.frame); const d = g.frame.p.distanceTo(cam.position), on = d < far; g.view.root.visible = g.view.loose.visible = on; if (!on) { g.label.style.opacity = '0'; continue; } g.view.apply(g.frame, dt);
       // fade when close to the camera or standing between camera and player
       const toMe = this.v.copy(me).sub(cam.position), L = toMe.length(), rel = g.frame.p.clone().sub(cam.position), along = rel.dot(toMe) / L, off = rel.addScaledVector(toMe, -along / L).length(), block = along > 0 && along < L + 1.2 ? 1 - smooth(0.7, 2.4, off) : 0, near = smooth(4.2, 7.5, d) * smooth(0.6, 2.6, g.frame.p.distanceTo(me)), f = near * (1 - block * 0.9) * 0.55 * (1 - smooth(110, far, d)); g.view.ghost!.fade.value = f; if (f < 0.012) g.view.root.visible = false;
-      this.v.copy(g.frame.p); this.v.y += 2.05; const q = this.v.project(cam), vis = q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.2; g.label.style.opacity = vis ? String(clamp(near * (1 - block) * (1 - smooth(70, 130, d)), 0, 1)) : '0'; if (vis) g.label.style.transform = `translate(-50%,-100%) translate(${((q.x * 0.5 + 0.5) * this.host.clientWidth).toFixed(1)}px,${((0.5 - q.y * 0.5) * this.host.clientHeight).toFixed(1)}px) scale(${clamp(9 / d, 0.62, 1).toFixed(2)})`;
+      this.v.copy(g.frame.p); this.v.y += 2.05; const q = this.v.project(cam), vis = q.z < 1 && Math.abs(q.x) < 1.1 && Math.abs(q.y) < 1.2; g.label.style.opacity = vis ? String(clamp(near * (1 - block) * (1 - smooth(70, 130, d)), 0, 1)) : '0'; if (vis) shown.push({ g, x: (q.x * 0.5 + 0.5) * this.host.clientWidth, y: (0.5 - q.y * 0.5) * this.host.clientHeight, d });
     }
+    // names never cover each other: the nearer ghost keeps its place, the next one moves up
+    shown.sort((a, b) => a.d - b.d); shown.forEach((a, i) => { for (const b of shown.slice(0, i)) if (Math.abs(a.x - b.x) < 120 && Math.abs(a.y - b.y) < 26) a.y = b.y - 27; a.g.label.style.transform = `translate(-50%,-100%) translate(${a.x.toFixed(1)}px,${a.y.toFixed(1)}px) scale(${clamp(9 / a.d, 0.66, 1).toFixed(2)})`; });
   }
   /** Time gap to the next rival in front, or to the closest one behind when leading. Also reports overtaking. */
   gaps(s: number, time: number, on: (g: Ghost, passed: boolean) => void): { g: Ghost; dt: number } | null {
