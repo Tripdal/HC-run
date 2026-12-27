@@ -17,7 +17,7 @@ Open http://localhost:8787 to play and http://localhost:8787/screen on the big s
 |---|---|---|---|
 | Phone | left thumb (or tilt, in settings) | right button | right button |
 | Keyboard | A/D or arrows | Space | F |
-| Gamepad | left stick | A or left trigger | X or right trigger |
+| Gamepad | left stick | B or left trigger | A or X |
 
 Graphics: **Ultra** for a gaming computer, **High** for phones, **Dev** for weak laptops (for example an MX230). Change it in settings, or add `?q=ultra`, `?q=high` or `?q=dev` to the address. When a device cannot keep up, the game lowers only the internal resolution.
 
@@ -60,7 +60,7 @@ Delete a person's photo, avatar and recorded runs:
 npm run delete-person -- <name> [nickname]
 ```
 
-Run it on every computer that has the data. Runs driven with another avatar are found only by nickname, so add it. Phones that already loaded the avatar drop it the next time they open the game online.
+This also deletes all side-by-side comparison pictures, because they show the photo. Run it on every computer that has the data. Runs driven with another avatar are found only by nickname, so add it. Phones that already loaded the avatar drop it the next time they open the game online.
 
 `input/` and `data/` are ignored by git and by Docker.
 
@@ -91,7 +91,7 @@ node tools/e2e.mjs desktop        # also: phone, offline (needs Playwright)
 | Triangles per frame in High | about 2.6 million including shadows |
 | Game logic per frame | about 1 ms, without drawing |
 
-**Not measured: frames per second.** The game was built on a server without a graphics card, so 60 fps on a phone and on a gaming computer is a goal, not a result. Also never tried on real hardware: iPhone and Android, WebGPU (only the WebGL2 path ran), tilt steering, vibration, gamepad, and how the sound feels. Test these on your devices before the demo.
+**Not measured: frames per second.** The game was built on a server without a graphics card, so 60 fps on a phone and on a gaming computer is a goal, not a result. The Docker image was not built either (no Docker on that server); its install and start steps were run by hand. Also never tried on real hardware: iPhone and Android, WebGPU (only the WebGL2 path ran), tilt steering, vibration, gamepad, and how the sound feels. Test these on your devices before the demo.
 
 ## How it works
 
