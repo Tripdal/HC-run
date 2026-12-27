@@ -7,12 +7,15 @@ export interface BoardRow { id: string; rank: number; nick: string; avatar: stri
 export interface AvatarInfo { id: string; nameKey?: string; name?: string; file: string; lod: string; thumb: string; photo?: boolean; role?: string }
 export interface GhostRun { id: string; run: Run; role: string }
 const BASE = import.meta.env.BASE_URL;
-const get = async (u: string, ms = 12000) => { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(String(r.status)); return r; };
+/** Built as a plain web page without the game server (`npm run build:pages`): results stay on the device, no challenges. */
+export const STATIC = import.meta.env.VITE_STATIC === '1';
+const get = async (u: string, ms = 12000) => { if (STATIC && u.startsWith('/api')) throw new Error('no server'); const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(String(r.status)); return r; };
 
 /** Random key of this browser. It proves which best run belongs to this player; it contains no personal data. */
 export function playerKey() { let k = localStorage.getItem('cc.player'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('cc.player', k); } return k; }
 
 export async function sendRun(data: Uint8Array, player: string): Promise<SendResult> {
+  if (STATIC) return { ok: false, retry: false, reason: 'no server' };
   const r = await fetch('/api/runs', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-player': player }, body: data as BodyInit, signal: AbortSignal.timeout(15000) });
   if (r.ok) return { ok: true, ...(await r.json()) }; const reason = await r.text().catch(() => ''); return { ok: false, retry: r.status >= 500 || r.status === 429 || r.status === 404 || r.status === 408, reason: `${r.status} ${reason.slice(0, 120)}` };
 }

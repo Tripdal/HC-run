@@ -79,6 +79,13 @@ This also deletes all side-by-side comparison pictures, because they show the ph
 
 `input/` and `data/` are ignored by git and by Docker, so a fresh clone has no photo avatars. Unzip `player-avatar.zip` in the project folder to get the main driver back. Everything measured from a photo (shape, colours, beard outline) is in `input/players/<name>.json`, which is private too; without it the avatar tools build a neutral person.
 
+## Publish as a GitHub page
+
+1. Settings, Pages, Source: **GitHub Actions** (once).
+2. Actions, **Publish game page**, **Run workflow**. Repeat this step after every change you want online.
+
+The page is public and has no server: results stay on each device, and challenges, `/screen` and photo avatars are missing. `npm run build:pages` builds the same files into `dist` for any other web server.
+
 ## Change things
 
 | What | Where |

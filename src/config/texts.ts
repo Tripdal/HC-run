@@ -18,6 +18,7 @@ export const texts = {
   menu: { cs: 'Menu', en: 'Menu' },
   board: { cs: 'Žebříček', en: 'Leaderboard' },
   boardEmpty: { cs: 'Zatím nikdo. Ideální chvíle.', en: 'Nobody yet. Perfect timing.' },
+  boardLocal: { cs: 'Tvoje výsledky zůstávají jen v tomhle zařízení.', en: 'Your results stay on this device only.' },
   boardOffline: { cs: 'Bez připojení. Výsledek odešlu, až to půjde.', en: 'Offline. I will send your result later.' },
   bot: { cs: 'robot', en: 'bot' },
   you: { cs: 'ty', en: 'you' },
