@@ -7,7 +7,7 @@ export interface BoardRow { id: string; rank: number; nick: string; avatar: stri
 export interface AvatarInfo { id: string; nameKey?: string; name?: string; file: string; lod: string; thumb: string; photo?: boolean; role?: string }
 export interface GhostRun { id: string; run: Run; role: string }
 const BASE = import.meta.env.BASE_URL;
-const get = async (u: string, ms = 4000) => { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(String(r.status)); return r; };
+const get = async (u: string, ms = 12000) => { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(String(r.status)); return r; };
 
 /** Random key of this browser. It proves which best run belongs to this player; it contains no personal data. */
 export function playerKey() { let k = localStorage.getItem('cc.player'); if (!k) { k = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('cc.player', k); } return k; }
@@ -30,5 +30,5 @@ export async function ghosts(rival: string | null, ownBest: Run | null): Promise
 }
 export async function avatars(): Promise<AvatarInfo[]> {
   const def = ((await (await get(`${BASE}avatars/index.json`)).json()) as AvatarInfo[]).map((a) => ({ ...a, file: `${BASE}avatars/${a.file}`, lod: `${BASE}avatars/${a.lod}`, thumb: `${BASE}avatars/${a.thumb}` }));
-  try { const own = (await (await get('/api/avatars', 2500)).json()) as AvatarInfo[]; return [...own.map((a) => ({ ...a, photo: true })), ...def]; } catch { return def; }
+  try { const own = (await (await get('/api/avatars', 6000)).json()) as AvatarInfo[]; return [...own.map((a) => ({ ...a, photo: true })), ...def]; } catch { return def; }
 }

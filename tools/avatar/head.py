@@ -150,17 +150,22 @@ def seat_eyes(v, A, R=None):
     return c
 
 
+def slide_free(v, A, d):
+    """outline landmarks sit on the silhouette, their position along the surface is arbitrary: keep only the displacement across it (avoids folds at the jaw)"""
+    f = _front_faces(); n = glb.normals(v, f); d = d.copy(); o = [i for i in lm.OVAL if i not in (10, 152, 148, 377)]; m = np.zeros(len(d), bool); m[o] = True; N = (n[A[0]] * A[1][..., None]).sum(1); N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12; d[m] = (d * N).sum(1, keepdims=True)[m] * N[m]; return d
+
+
 def fit_donor(v0, donor, amount=1.0, wrap=True):
     """v0: macro body verts. donor: dict from load_donor. returns v (fitted), donor (aligned)"""
     A = anchors(v0); S = at(v0, A); D, P2 = donor_landmarks(donor); s, R, t = similarity(D[USE], S[USE]); al = lambda x: s * x @ R.T + t
     d = dict(donor, v=al(donor['v'])); d['n'] = glb.smooth_normals(d['v'], d['f']); T = al(D); hm = head_mask()
-    v = rbf_warp(v0, S[USE], S[USE] + amount * (T[USE] - S[USE]), fixed_points(v0), 3e-8); w = np.clip(hm * 1.0, 0, 1)[:, None]; v = v0 + (v - v0) * w
+    dd = slide_free(v0, A, T - S); v = rbf_warp(v0, S[USE], S[USE] + amount * dd[USE], fixed_points(v0), 3e-8); w = np.clip(hm * 1.0, 0, 1)[:, None]; v = v0 + (v - v0) * w
     if wrap:   # shrink-wrap the face area onto the donor surface
         f = _front_faces(); u = np.unique(f); L = lap(len(v), f); eye = eye_mask(v, A); oval = at(v, A)[lm.OVAL]; c = oval.mean(0)
-        for it in range(4):
-            n = glb.normals(v, f); cp, fi, bc = closest(d['v'], d['f'], v[u], 10); dn = (d['n'][d['f'][fi]] * bc[..., None]).sum(1); k = (dn * n[u]).sum(1); dv = cp - v[u]; dist = np.linalg.norm(dv, axis=1)
+        for it in range(5):
+            n = glb.normals(v, f); cp, fi, bc = closest(d['v'], d['f'], v[u], 10); dn = (d['n'][d['f'][fi]] * bc[..., None]).sum(1); nu = np.linalg.norm(n, axis=1, keepdims=True) + 1e-12; n = n / nu; k = (dn * n[u]).sum(1); dv = cp - v[u]; dist = np.linalg.norm(dv, axis=1)
             q = v[u] - c; rr = np.sqrt((q[:, 0] / .068) ** 2 + (q[:, 1] / .098) ** 2); face = np.clip((1.05 - rr) / .2, 0, 1) * (q[:, 2] > -.06)
-            m = (k > .5) * np.clip((.012 - dist) / .006, 0, 1) * face * (1 - eye[u]); full = np.zeros_like(v); full[u] = dv * m[:, None] * .7; v = v + smooth(full, L, 2, .5)
+            m = (k > .5) * np.clip((.012 - dist) / .006, 0, 1) * face * (1 - eye[u]); full = np.zeros_like(v); full[u] = (dv * n[u]).sum(1, keepdims=True) * n[u]; mm = np.zeros((len(v), 1)); mm[u, 0] = m; v = v + smooth(full * smooth(mm, L, 6, .6), L, 4, .5) * .75
     c = seat_eyes(v, A); v, r = fix_eyes(v, eye_centres(v0), c); d['A'] = A
     return v, d, A, c, r
 
@@ -286,8 +291,11 @@ def mouth_in(R):
     back = _put(R['m'], ((np.abs(d[:, 0]) < 1) & (np.abs(d[:, 1]) < 1)).astype(float)); return isl, back
 
 
-def ear_mask():
-    i = np.unique(np.concatenate([mh.target(f'ears/{s}-ear-scale-incr')[0] for s in 'lr'])); m = np.zeros(len(mh.base()['v'])); m[i] = 1; return m
+def ear_mask(k=0.):
+    """vertices moved by the ear targets; k > 0 keeps only the ear itself, not the blend zone on the skull"""
+    m = np.zeros(len(mh.base()['v']))
+    for s in 'lr': i, d = mh.target(f'ears/{s}-ear-scale-incr')[:2]; a = np.linalg.norm(d, axis=1); m[i[a >= k * a.max()]] = 1
+    return m
 
 
 def compose(img, wt, R, tone=None, front_only=True, keep_hair=None, rng=None):
@@ -304,7 +312,7 @@ def compose(img, wt, R, tone=None, front_only=True, keep_hair=None, rng=None):
     ratio = lin / np.maximum(low0, 1e-3); ratio = np.where((d0 > .05)[..., None], ratio, 1); ratio = np.clip(ratio, .25, 1.7); hold = np.clip(w * np.clip((nz - .15) / .3, 0, 1), 0, 1)[..., None]
     flat = t + (low - low[near].mean(0)) * .55; flat = np.clip(flat, t * .55, t * 1.35)
     out = flat * (1 + (ratio - 1) * hold); fb = (blur(feat, 2.5) * np.clip(w, 0, 1))[..., None]; g = (t / np.median(lin[near], 0)); out = out * (1 - fb) + lin * g * fb
-    er = blur(_put(m, (ear_mask()[R['F']] * R['B'][..., 0]).sum(1)), 2.) * np.clip(wt * 2, 0, 1); T = topo(); fi_, _ = atlas(); lb = np.full(m.shape, -1); lb[m] = T['lab'][T['t'][fi_[m], 0]]; ei = np.isin(lb, [T['lab'][i[0]] for i in T['info']['ears']])
+    er = blur(_put(m, (ear_mask(.4)[R['F']] * R['B'][..., 0]).sum(1)), 5.) * np.clip(wt * 2, 0, 1); T = topo(); fi_, _ = atlas(); lb = np.full(m.shape, -1); lb[m] = T['lab'][T['t'][fi_[m], 0]]; ei = np.isin(lb, [T['lab'][i[0]] for i in T['info']['ears']])
     lum = lin.mean(-1, keepdims=True); et = np.median(lum[er > .8]) if (er > .8).any() else 1; ec = t * [1.02, .80, .76] * np.clip(lum / et, .35, 1.35); er = er[..., None]; out = out * (1 - er) + ec * er; w = np.maximum(w, er[..., 0] * .99)
     fill_ = pull_push(out, np.clip(w, 0, 1)); out = np.where((w > .3)[..., None], out, fill_ * .5 + flat * .5) if front_only else fill_
     return out, t, dict(near=near, w=w, skin=skin, mi=mi, isl=isl, nz=nz, hd=hd, feat=feat)

@@ -35,7 +35,7 @@ def hand_points(R, v, J):
 
 
 def skin_from_donor(s):
-    v0 = base_body(s); d = H.load_donor(f"{ASSETS}/{s['donor']}.glb"); v, d, A, c, r = H.fit_donor(v0, d, s.get('amount', 1.)); v = v + mh.apply_targets(np.zeros_like(v), s.get('post', {})) * mh.SCALE; img, w = H.bake_donor(v, d); R = H.region_maps(v, A); hand_points(R, v, mh.joints(v)); o, t, K = H.compose(img, w, R, s.get('tone')); o = H.even_tone(o, t, R, .65, fore=True); return v, A, c, r, H.finalize(o, t, R, K), R, t
+    v0 = base_body(s); d = H.load_donor(f"{ASSETS}/{s['donor']}.glb"); v, d, A, c, r = H.fit_donor(v0, d, s.get('amount', 1.)); v = v + mh.apply_targets(np.zeros_like(v), s.get('post', {})) * mh.SCALE; img, w = H.bake_donor(v, d); R = H.region_maps(v, A); hand_points(R, v, mh.joints(v)); o, t, K = H.compose(img, w, R, s.get('tone')); o = H.even_tone(o, t, R, .65, fore=True); g_ = np.asarray(s.get('tone_mul', (1., 1., 1.))); o, t = o * g_, t * g_; v = v + mh.morph_deltas()['eyeWide'] * s.get('open', 0.); return v, A, c, r, H.finalize(o, t, R, K), R, t
 
 
 even_tone_ = lambda *a: H.even_tone(*a)
@@ -91,9 +91,10 @@ def generic_hair(HD, s, rng, morphs, comb, w, length, layers, lift=.6, gravity=.
     v, f = HD.v, HD.f; parts = []; colfn = colfn or (lambda p, N: S.mix(s['hair_cols'], np.linspace(3, 1.5, len(s['hair_cols'])), N, rng, .2))
     for N, wd, lay, inner in layers:
         p, n, fi, bc = S.roots(v, f, w, N, rng); ln = length(p) * (.8 + .35 * rng.random(N)); P, O = S.grow(p, n, HD.skin, ln * (.93 if inner else 1), comb(rng, N), rng, K=K, lift=lift, gravity=gravity, stiff=stiff, clear=.0012, layer=layer_h * lay * (.25 + .85 * rng.random(N)), clump=0 if inner else clump, nclump=nclump, clump_pow=clump_pow, wild=.02 if inner else wild, curl=0 if inner else curl, curl_f=curl_f, hug=hug)
+        if s['hair'] == 'long': bad = ((P[..., 1] < HD.chin[1]) & (P[..., 2] > HD.ear[2] - .012)).any(1); P[bad] = P[bad][:, :1] + (P[bad] - P[bad][:, :1]) * 1e-4      # nothing hangs over the chest
         single = wd < .002; c = colfn(p, N) * (inner_k if inner else 1); r = S.ribbons(P, O, wd * (.7 + .6 * rng.random(N)) * (1 if single else np.interp(ln, [.008, .032], [.35, 1.])), c, c * 1.25, rng, twist=0 if inner else .22, root_dark=root_dark, card=None if single else ([0, 1, 2] if inner else list(strips))); parts.append((r, S.follow(morphs, v, f, fi, bc, r[4], .6)))
     if s['hair'] in ('side', 'long', 'slick'):
-        az0, _ = HD.polar(v); band = w * (np.abs(az0) < 70); band = band * (1 - .75 * S.sstep(v[:, 1] - HD.brow, .072, .090)); N = 520; p, n, fi, bc = S.roots(v, f, band * (v[:, 1] > HD.brow + .02) + 1e-9, N, rng); P, O = S.grow(p, n, HD.skin, np.minimum(length(p), .055) * (.7 + .4 * rng.random(N)), comb(rng, N), rng, K=6, lift=lift * .8, gravity=0, stiff=stiff, clear=.0008, layer=.35 * layer_h * rng.random(N), clump=.1, nclump=80, wild=.05, hug=hug); c = colfn(p, N); r = S.ribbons(P, O, .0060 * (.7 + .6 * rng.random(N)), c, c * 1.25, rng, twist=.2, root_dark=.6, card=[0, 1, 2]); parts.append((r, S.follow(morphs, v, f, fi, bc, r[4], .6)))
+        az0, _ = HD.polar(v); band = w * (np.abs(az0) < 70); band = band * (1 - .75 * S.sstep(v[:, 1] - HD.brow, .072, .090)); N = 520; p, n, fi, bc = S.roots(v, f, band * (v[:, 1] > HD.brow + .02) + 1e-9, N, rng); P, O = S.grow(p, n, HD.skin, np.minimum(length(p), .055) * (.7 + .4 * rng.random(N)), comb(rng, N), rng, K=6, lift=lift * .8, gravity=0, stiff=stiff, clear=.0008, layer=.35 * layer_h * rng.random(N), clump=.1, nclump=80, wild=.05, hug=hug); c = colfn(p, N); r = S.ribbons(P, O, .0042 * (.7 + .6 * rng.random(N)), c, c * 1.25, rng, twist=.2, root_dark=.6, card=[0, 1, 2]); parts.append((r, S.follow(morphs, v, f, fi, bc, r[4], .6)))
     return S.join(parts), w
 
 
@@ -120,7 +121,7 @@ def hair(HD, s, rng, morphs):
             def g_(p, n, t):
                 az, _ = HD.polar(p); a = np.abs(az); sd = np.where(p[:, 0] >= (pj if t < .15 else cx), 1., -1.); x = np.abs(p[:, 0] - cx)
                 high = S.sstep(p[:, 1], HD.brow + .015, HD.brow + .065)[:, None]; low = S.sstep(ye - .02 - p[:, 1], 0, .05)[:, None]
-                top = np.stack([sd, -.35 + 0 * az, np.where(a < 60, -.25, -.45)], 1); mid = np.stack([sd * .02, -np.ones(len(p)), -1.1 * S.sstep(p[:, 2] - (zb - .022 - .018 * sp), 0, .05)], 1)
+                zf = S.sstep(HD.eye[2] - .075 - p[:, 2], 0, .05); top = np.stack([sd * (1 - .8 * zf), -.35 - .5 * zf, -.25 - .45 * zf], 1); mid = np.stack([sd * .02, -np.ones(len(p)), -1.1 * S.sstep(p[:, 2] - (zb - .022 - .018 * sp), 0, .05)], 1)
                 fall = np.stack([sd * np.clip((.030 + .050 * sp2 - x) * 4, -.6, .3), -np.ones(len(p)), np.clip((zb - .055 - .03 * sp - p[:, 2]) * 5, -.8, .35)], 1); g = S.nrm(top) * high + S.nrm(mid) * (1 - high); g = g * (1 - low) + S.nrm(fall) * low; return np.where(low > .5, S.nrm(g), tang(g, n, .0))
             return g_
         hug = lambda q: .85 * S.sstep(q[:, 1], ye - .055, ye - .005)

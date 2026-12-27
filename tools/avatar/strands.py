@@ -92,7 +92,7 @@ class Head:
         s.v, s.f, s.L, s.J = v, f, L, J; s.eye = (L[lm.EYE_L].mean(0) + L[lm.EYE_R].mean(0)) / 2; s.cx = s.eye[0]; u = np.unique(f); z = v[u][:, 2]; top = v[u][:, 1].max(); s.top = top
         s.c = np.array([s.cx, s.eye[1] + .025, s.eye[2] - .085]); e = mh.target('ears/l-ear-scale-incr')[0]; s.ear = v[e].mean(0); s.ear[0] = abs(s.ear[0] - s.cx); s.brow = L[[105, 334]].mean(0)[1]; s.nose = L[2]; s.lip = L[lm.LIPS_IN].mean(0); s.chin = L[152]
         from head import ear_mask
-        m = ear_mask(); s.earm = m.copy(); s.earm[np.unique(f[(m[f] > 0).any(1)])] = 1.      # nothing grows on the ear or in the crease behind it
+        m = ear_mask(.35); s.earm = m.copy(); s.earm[np.unique(f[(m[f] > 0).any(1)])] = 1.      # nothing grows on the ear or in the crease behind it
     def polar(s, p):
         q = p - s.c; return np.degrees(np.arctan2(q[:, 0], q[:, 2])), np.degrees(np.arctan2(q[:, 1], np.hypot(q[:, 0], q[:, 2])))
     def scalp(s, front=.056, temple=.0, side=0., nape=-.055, soft=.004, recess=0., p=None):

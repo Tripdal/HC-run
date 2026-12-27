@@ -113,6 +113,9 @@ def fit(g, body, kind, gap=.008, x0=None, verbose=False, inflate=(1, 1, 1), limb
     keep, inv = glb.weld(P); wf = inv[g['f']]; Pw = P[keep]; L = lap(len(Pw), wf)
     cand = bf[~(head[bf].all(1))] if kind == 'top' else bf
     bn = glb.normals(B, bf)
+    # layering of the scan (inner lining < shirt < lapel) must survive the push below
+    vn = glb.normals(Pw, wf); vn /= np.linalg.norm(vn, axis=1, keepdims=True) + 1e-9; cp, fi, bc = closest(B, cand, Pw); n = (bn[cand[fi]] * bc[..., None]).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-12; outw = (vn * n).sum(1) > .2; oi = np.where(outw)[0]; lay = np.zeros(len(Pw))
+    t = cKDTree(Pw[oi]); d, j = t.query(Pw[oi], k=48, distance_upper_bound=.035); ok_ = j < len(oi); j = np.where(ok_, j, 0); q = Pw[oi][:, None] - Pw[oi][j]; dp = (q * vn[oi][:, None]).sum(-1); lt = np.linalg.norm(q - dp[..., None] * vn[oi][:, None], axis=-1); lay[oi] = ((dp > .0025) & (lt < .010) & ((vn[oi][:, None] * vn[oi][j]).sum(-1) > .5) & ok_).any(1); lay = smooth(lay, L, 8, .6); gap = np.where(outw, gap + .008 * np.clip(lay * 1.4, 0, 1), gap * .45)
     for it in range(6):       # push garment outside the body, smoothly
         cp, fi, bc = closest(B, cand, Pw); n = (bn[cand[fi]] * bc[..., None]).sum(1); n /= np.linalg.norm(n, axis=1, keepdims=True)
         sd = ((Pw - cp) * n).sum(1); dist = np.linalg.norm(Pw - cp, axis=1); need = np.where((sd < gap) & (dist < .09), gap - sd, 0)
