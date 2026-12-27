@@ -11,7 +11,8 @@ export class CameraRig {
   cam: PerspectiveCamera; private track: Track; private look = V(); private yaw = 0; private trauma = 0; private t = 0; private dist = 5; private height = 2.4; private fov = 62; private init = false; focus = 4; private narrow = false; lift = 0;
   constructor(cam: PerspectiveCamera, track: Track) { this.cam = cam; this.track = track; }
   shake(k: number) { this.trauma = Math.min(1, this.trauma + k); }
-  cut() { this.init = false; }
+  onCut: () => void = () => {}; private phase = -1;
+  cut() { this.init = false; this.phase = -1; this.onCut(); }
   private setFov(f: number) { if (Math.abs(this.cam.fov - f) > 0.02) { this.cam.fov = f; this.cam.updateProjectionMatrix(); } }
   private ground(p: Vector3, s: number, branch: boolean) { const m = this.track.main.project(p.x, p.z, s, 70); return { m, y: branch ? Math.max(this.track.cutY(this.track.cut.project(p.x, p.z).s, 0), -1e9) : this.track.mainY(m.s, m.d) }; }
 
@@ -37,7 +38,7 @@ export class CameraRig {
     if (t < 2.3) { const u = smooth(0, 1, t / 2.3) * 0.9 + (t / 2.3) * 0.1, c = new CatmullRomCurve3([P(900, 66, 52), P(800, 40, 34), P(700, 12, 26), P(610, 2, 20)]), l = new CatmullRomCurve3([P(640, 0, 6), P(560, 0, 4), P(500, 0, 0), P(430, 0, 0)]); this.cam.position.copy(c.getPoint(u)); this.look.copy(l.getPoint(u)); this.fov = 50; }
     else if (t < 3.5) { const u = (t - 2.3) / 1.2; this.cam.position.copy(P(150 - u * 34, -2.2 + u * 1.2, 1.1 + u * 1.6)); this.look.copy(P(120 - u * 60, 0.5, 2.2)); this.fov = 66; }
     else { const u = smooth(0, 1, (t - 3.5) / (INTRO - 3.5)), a = h + 0.62 - u * 0.34, d = 1.75 - u * 0.62; this.cam.position.copy(head).add(V(Math.sin(a) * d, 0.12 - u * 0.02, Math.cos(a) * d)); this.look.copy(head).add(V(0, 0.02, 0)); this.fov = 34; this.focus = d; cine = true; }
-    void cart; this.finish(dt, 0); return cine;
+    void cart; const ph = t < 2.3 ? 0 : t < 3.5 ? 1 : 2; if (ph !== this.phase) { this.phase = ph; this.onCut(); } this.finish(dt, 0); return cine;
   }
   /** Slow orbit around the player in the menu. */
   menu(head: Vector3, h: number, time: number, dt: number) { this.t += dt; const portrait = this.cam.aspect < 1, a = h + 0.55 + Math.sin(time * 0.22) * 0.38, d = portrait ? 3.6 : 2.75; this.cam.position.copy(head).add(V(Math.sin(a) * d, 0.1 + Math.sin(time * 0.17) * 0.12, Math.cos(a) * d)); const side = V(Math.cos(a), 0, -Math.sin(a)); this.look.copy(head).addScaledVector(side, portrait ? 0 : -0.62).add(V(0, portrait ? -0.55 : -0.24, 0)); this.fov = 38; this.focus = d; this.finish(dt, 0); }
@@ -46,5 +47,5 @@ export class CameraRig {
     this.t += dt; const f = V(Math.sin(o.h), 0, Math.cos(o.h)), l = V(Math.cos(o.h), 0, -Math.sin(o.h)), c = (o.focus ?? o.pos).clone(); if (shot === 0) { this.cam.position.copy(anchor); this.fov = clamp(64 - this.cam.position.distanceTo(c) * 1.5, 26, 60); } else if (shot === 1) { this.cam.position.copy(o.pos).addScaledVector(f, 3.4).addScaledVector(l, 1.7).add(V(0, 1.1, 0)); this.fov = 52; } else { const a = u * 1.7; this.cam.position.copy(c).add(V(Math.sin(a + o.h) * 3.4, 1.0 + u * 0.7, Math.cos(a + o.h) * 3.4)); this.fov = 46; }
     const q = this.cam.position.clone(); this.fit(q, { ...o, s: o.s }); this.cam.position.copy(q); const tgt = c.add(V(0, 0.55, 0)); if (!this.init) { this.look.copy(tgt); this.init = true; } this.look.lerp(tgt, Math.min(1, dt * 14)); this.focus = this.cam.position.distanceTo(c); this.finish(dt, 0);
   }
-  podium(center: Vector3, h: number, time: number, dt: number) { this.t += dt; const a = h + Math.PI + Math.sin(time * 0.25) * 0.45, d = this.cam.aspect < 1 ? 7.5 : 4.9; this.cam.position.copy(center).add(V(Math.sin(a) * d, 1.95, Math.cos(a) * d)); this.look.copy(center).add(V(0, 1.45, 0)); this.fov = 40; this.focus = d; this.finish(dt, 0); }
+  podium(center: Vector3, h: number, time: number, dt: number, shift = 1.55) { this.t += dt; const a = h + Math.PI + Math.sin(time * 0.25) * 0.45, d = this.cam.aspect < 1 ? 7.5 : 4.9; this.cam.position.copy(center).add(V(Math.sin(a) * d, 1.95, Math.cos(a) * d)); this.look.copy(center).add(V(0, 1.45, 0)); if (this.cam.aspect > 1) this.look.add(V(-Math.cos(h) * shift, 0, Math.sin(h) * shift)); this.fov = 40; this.focus = d; this.finish(dt, 0); }
 }

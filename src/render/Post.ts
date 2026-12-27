@@ -31,14 +31,18 @@ export class Post {
       const l = dot(y.rgb, vec3(0.2126, 0.7152, 0.0722)) as N; let g: N = mix(vec3(l), y.rgb, this.uSat); g = g.mul(mix(vec3(0.965, 0.985, 1.05), vec3(1.035, 1.0, 0.95), smoothstep(0.08, 0.7, l))); g = mix(g, g.mul(g).mul(float(3).sub(g.mul(2))), 0.22);
       const v = (screenUV as N).sub(0.5).length() as N; g = g.mul(float(1).sub(smoothstep(0.34, 0.86, v).mul(this.uVig))).add(vec3(1, 0.86, 0.6).mul(this.uFlash)); return vec4(g, 1);
     };
-    const blur = (x: N): N => (q.motionBlur && vel ? (motionBlur(rtt(x) as N, vel.rg.mul(this.uBlur) as N, int(q.name === 'ultra' ? 12 : 7)) as N) : x);
+    const blur = (x: N): N => (q.motionBlur && vel ? (motionBlur(rtt(x) as N, clampV(vel.rg.mul(this.uBlur)) as N, int(q.name === 'ultra' ? 12 : 7)) as N) : x);
     const make = (o: N) => { const p = new RenderPipeline(renderer); p.outputColorTransform = false; p.outputNode = (q.taa || q.name === 'dev' ? grade(o) : fxaa(grade(o))) as N; return p; };
     this.main = make(blur(c)); if (q.name !== 'dev') this.cine = make(dof(blur(c), viewZ, this.uFocus as N, this.uFocal as N, this.uBokeh as N)); void uv;
   }
-  render(sun: Vector3) {
+  /** Call after a camera cut: no blur and no history between two different shots. */
+  cutFrames = 0;
+  render(sun: Vector3) { this.uBlur.value = this.cutFrames > 0 ? 0 : 0.5; if (this.cutFrames > 0) this.cutFrames--;
     this.cam.updateMatrixWorld(); const p = this.tmp.copy(sun).multiplyScalar(1000).add(this.cam.position).project(this.cam); this.uSun.value.set(p.x * 0.5 + 0.5, 0.5 - p.y * 0.5); const f = this.cam.getWorldDirection(new Vector3()).dot(sun); this.uShaft.value = Math.max(0, f - 0.25) * 0.55;
     (this.useCine && this.cine ? this.cine : this.main).render();
   }
 }
+/** Long streaks look like a broken picture: limit them to 5 % of the screen. */
+function clampV(v: N): N { const l = v.length().max(1e-5) as N; return v.mul(l.min(0.05).div(l)); }
 /** Bright sky around the sun, black where something blocks it. */
 function Fnmask(beauty: N, depth: N, sun: N): N { const d = (screenUV as N).sub(sun).mul(vec2(1.6, 1)).length() as N; const sky = smoothstep(0.9999, 1, depth.r) as N; return vec4(beauty.rgb.min(3).mul(sky).mul(smoothstep(0.75, 0.0, d)), 1); }

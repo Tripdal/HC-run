@@ -41,7 +41,7 @@ export class Stage {
   /** First part: everything needed for the start. The rest streams in while the menu or the first seconds run. */
   async loadFirst(race: Race) {
     const a = this.assets, S = (n: string) => a.set(n), tex = Promise.all(['road', 'square', 'mosaic', 'roof', 'stone', 'plaster', 'damaged', 'planks'].map(S)), sky = this.sky(), items = Promise.all(ITEM_IDS.map(async (id) => { this.models.set(id, await a.model(ITEMS[id].model)); }));
-    const [road, square, mosaic, roof, stone, plaster, damaged, planks] = await tex; this.mats.build({ road, square, mosaic, roof, stone, plaster, damaged, planks }); this.world.buildGround(this.mats); await Promise.all([this.world.buildTown(this.mats, tick), sky, items]); this.fx = new Fx(this.mats.noise, this.q.particles); this.scene.add(this.fx.root); await this.world.buildProps(a, race); this.post = new Post(this.renderer, this.scene, this.cam, this.q);
+    const [road, square, mosaic, roof, stone, plaster, damaged, planks] = await tex; this.mats.build({ road, square, mosaic, roof, stone, plaster, damaged, planks }); this.world.buildGround(this.mats); await Promise.all([this.world.buildTown(this.mats, tick), sky, items]); this.fx = new Fx(this.mats.noise, this.q.particles); this.scene.add(this.fx.root); await this.world.buildProps(a, race); this.post = new Post(this.renderer, this.scene, this.cam, this.q); this.rig.onCut = () => { this.post.cutFrames = 2; };
   }
   async loadRest() { await Promise.all([this.world.buildLandmarks(this.assets), this.world.buildTrees(this.assets)]); await this.world.buildCrowd(this.assets); }
   avatarScene(url: string): Promise<Group> { return this.assets.scene(url); }

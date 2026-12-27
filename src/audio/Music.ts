@@ -1,0 +1,29 @@
+/** "Turbo polka": an original tune, played live by simple instruments. Layers join in as the cart gets faster. */
+const N = (n: string) => { const m = /^([A-G])(#|b)?(\d)$/.exec(n)!; return 440 * 2 ** (({ C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }[m[1]]! + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + (+m[3] + 1) * 12 - 69) / 12); };
+// two 8-bar parts, eighth notes per bar = 4 (2/4 time, sixteenth grid of 8)
+const CH: Record<string, [string, string[]]> = { G: ['G2', ['B3', 'D4', 'G4']], D7: ['D2', ['C4', 'D4', 'F#4']], C: ['C2', ['C4', 'E4', 'G4']], Em: ['E2', ['B3', 'E4', 'G4']], Am: ['A2', ['C4', 'E4', 'A4']], A7: ['A2', ['C#4', 'E4', 'G4']] };
+const A_CH = ['G', 'G', 'D7', 'D7', 'D7', 'D7', 'G', 'G'], B_CH = ['C', 'C', 'G', 'Em', 'A7', 'D7', 'G', 'G'];
+const A_ME = ['D5 . G5 . B5 A5 G5 .', 'D5 . G5 . B5 . D6 .', 'C6 B5 A5 . F#5 . A5 .', 'D5 E5 F#5 G5 A5 . . .', 'C6 . A5 . F#5 A5 C6 .', 'E6 D6 C6 A5 F#5 . D5 .', 'B5 . D6 . G5 A5 B5 G5', 'G5 . B5 . G5 . . .'];
+const B_ME = ['E6 . E6 D6 C6 . G5 .', 'E5 G5 C6 E6 G6 . E6 .', 'D6 . D6 C6 B5 . G5 .', 'E5 . G5 . B5 . E6 .', 'C#6 B5 A5 . E5 . A5 .', 'D6 C6 A5 F#5 D5 . F#5 .', 'G5 B5 D6 B5 G5 D5 B4 D5', 'G5 . G6 . G5 . . .'];
+export class Music {
+  private c: AudioContext; out: GainNode; private lead: GainNode; private drums: GainNode; private brass: GainNode; private next = 0; private step = 0; private timer = 0; energy = 0; private e = 0; playing = false; private noise: AudioBuffer; quiet = false;
+  constructor(c: AudioContext, to: AudioNode, noise: AudioBuffer) { this.c = c; this.noise = noise; const g = (v: number, d: AudioNode) => { const q = c.createGain(); q.gain.value = v; q.connect(d); return q; }; this.out = g(0.5, to); this.lead = g(0, this.out); this.drums = g(0, this.out); this.brass = g(0, this.out); }
+  start() { if (this.playing) return; this.playing = true; this.next = this.c.currentTime + 0.08; this.step = 0; this.timer = window.setInterval(() => this.tick(), 60); }
+  stop() { this.playing = false; clearInterval(this.timer); }
+  private tick() {
+    if (this.c.state !== 'running') { this.next = this.c.currentTime + 0.05; return; } this.e += (this.energy - this.e) * 0.06; const t = this.c.currentTime, E = this.e, s = (g: GainNode, v: number) => g.gain.setTargetAtTime(v, t, 0.25); s(this.lead, 0.35 + Math.min(1, E * 1.4) * 0.65); s(this.drums, Math.max(0, E - 0.12) * 1.15); s(this.brass, Math.max(0, E - 0.45) * 1.5); if (this.next < t - 0.4) this.next = t + 0.05;
+    while (this.next < t + 0.22) { this.play(this.step, this.next); this.next += 60 / (this.quiet ? 104 : 116 + E * 34) / 4; this.step = (this.step + 1) % (32 * 8); }
+  }
+  private play(st: number, at: number) {
+    const bar = Math.floor(st / 8) % 32, k = st % 8, part = Math.floor(bar / 8), b = bar % 8, ch = CH[(part === 2 ? B_CH : A_CH)[b]], me = (part === 2 ? B_ME : A_ME)[b].split(' '), up = part === 3 ? 1 : 1;
+    if (k === 0 || k === 4) this.tuba(N(ch[0]) * (k === 4 ? 0.75 : 1) * (k === 4 && N(ch[0]) < 70 ? 2 : 1), at); if (k === 2 || k === 6) for (const n of ch[1]) this.reed(N(n), at, 0.085, 0.05, this.out, 0);
+    const n = me[k]; if (n !== '.') { let l = 1; while (k + l < 8 && me[k + l] === '.' && l < 3) l++; this.reed(N(n) * up, at, 0.1 * l + 0.03, 0.115, this.lead, 1); if (part >= 2) this.reed(N(n) / 2, at, 0.1 * l, 0.06, this.brass, 2); }
+    if (k === 0 || k === 4) this.kick(at); if (k === 2 || k === 6) this.hiss(at, 0.09, 0.2, 1900); if (this.e > 0.4) this.hiss(at, 0.025, k % 2 ? 0.035 : 0.06, 8200); if (b === 7 && k >= 4) this.hiss(at, 0.05, 0.16, 1700); if (st % 64 === 0 && this.e > 0.3) this.hiss(at, 0.7, 0.12, 6200);
+  }
+  private env(at: number, d: number, v: number, to: AudioNode, a = 0.006) { const g = this.c.createGain(); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + a); g.gain.setValueAtTime(v, at + Math.max(a, d * 0.6)); g.gain.linearRampToValueAtTime(0, at + d + 0.03); g.connect(to); return g; }
+  /** Accordion: two slightly detuned saws. 2 = trombone-like. */
+  private reed(f: number, at: number, d: number, v: number, to: AudioNode, kind: number) { const c = this.c, g = this.env(at, d, v, to, kind === 2 ? 0.02 : 0.008), fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = kind === 2 ? f * 3.2 : Math.min(6500, f * 5 + 700); fl.Q.value = 0.7; fl.connect(g); for (const dt of kind === 0 ? [3] : [-7, 8]) { const o = c.createOscillator(); o.type = kind === 1 ? 'square' : 'sawtooth'; o.frequency.value = f; o.detune.value = dt; o.connect(fl); o.start(at); o.stop(at + d + 0.05); } }
+  private tuba(f: number, at: number) { const c = this.c, g = this.env(at, 0.19, 0.42, this.out, 0.015), o = c.createOscillator(), fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.setValueAtTime(520, at); fl.frequency.linearRampToValueAtTime(190, at + 0.17); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.03, at); o.frequency.linearRampToValueAtTime(f, at + 0.03); o.connect(fl); fl.connect(g); o.start(at); o.stop(at + 0.26); }
+  private kick(at: number) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(44, at + 0.11); g.gain.setValueAtTime(0.62, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.17); o.connect(g); g.connect(this.drums); o.start(at); o.stop(at + 0.18); }
+  private hiss(at: number, d: number, v: number, f: number) { const c = this.c, s = c.createBufferSource(), g = c.createGain(), fl = c.createBiquadFilter(); s.buffer = this.noise; fl.type = f > 5000 ? 'highpass' : 'bandpass'; fl.frequency.value = f; fl.Q.value = 0.6; g.gain.setValueAtTime(v, at); g.gain.exponentialRampToValueAtTime(0.0008, at + d); s.connect(fl); fl.connect(g); g.connect(this.drums); s.start(at, Math.random() * 0.8); s.stop(at + d + 0.02); }
+}

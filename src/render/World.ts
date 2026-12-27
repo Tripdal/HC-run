@@ -206,6 +206,8 @@ export class World {
     const g = this.pigeons; if (g) { let ch = false; g.p.forEach((p, i) => { if (g.t[i] < 0) { if (p.distanceToSquared(focus) < 110) { g.t[i] = 0; const a = i * 2.4; g.v[i].set(Math.cos(a) * 4, 4.5 + (i % 5) * 0.6, Math.sin(a) * 4); } return; } if (g.t[i] > 6) return; g.t[i] += dt; p.addScaledVector(g.v[i], dt); this.qq.setFromAxisAngle(UP, Math.atan2(g.v[i].x, g.v[i].z)); this.mm.compose(p, this.qq, this.one); this.mm.multiply(new Matrix4().makeRotationZ(Math.sin(g.t[i] * 34 + i) * 0.7)); for (const m of g.mesh) m.setMatrixAt(i, this.mm); ch = true; }); if (ch) for (const m of g.mesh) m.instanceMatrix.needsUpdate = true; }
   }
   setTram(on: boolean, p: Vector3, h: number) { this.tram.visible = on; if (on) { this.tram.position.copy(p); this.tram.rotation.y = h + Math.PI; } }
+  /** Puts crates, barrels and cones back for the next race. */
+  resetProps(race: Race) { this.syncProps(race, true); this.resetPickups(); this.setTram(false, new Vector3(), 0); }
   resetPickups() { for (const g of this.pickupMeshes) g.visible = true; }
 }
 void RingGeometry; void SphereGeometry; void Object3D;
