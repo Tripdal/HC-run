@@ -1,0 +1,11 @@
+node_modules/
+dist/
+# Personal data: photos, photo avatars and the database never go to git
+input/
+data/
+*.local
+.env*
+# raw downloads and intermediates
+assets-src/
+tools/.venv/
+shots/
