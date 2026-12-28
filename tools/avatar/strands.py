@@ -109,7 +109,7 @@ def mix(cols, w, n, rng, var=.18):
     c = to_lin(np.array(cols, float) / 255.); i = rng.choice(len(c), n, p=np.array(w) / np.sum(w)); return c[i] * np.exp(rng.normal(0, var, (n, 1))) * (1 + rng.normal(0, .03, (n, 3)))
 
 
-def brows(H, morphs, rng, color, dens, n=230, width=.00029, length=.0090, up=1., dy=0.):
+def brows(H, morphs, rng, color, dens, n=230, width=.00029, length=.0090, up=1., dy=0., card=None):
     """hair strokes placed where the skin texture shows brow hair. dens: (points, weights)"""
     L = H.L; parts = []; pts, wt = dens
     for lo, hi, sg in (([285, 295, 282, 283, 276], [336, 296, 334, 293, 300], 1), ([55, 65, 52, 53, 46], [107, 66, 105, 63, 70], -1)):
@@ -117,7 +117,7 @@ def brows(H, morphs, rng, color, dens, n=230, width=.00029, length=.0090, up=1.,
         if m.sum() < 50: continue
         p = pts[m][rng.choice(m.sum(), n, p=ww[m] / ww[m].sum())] + rng.normal(0, .0002, (n, 3)); s = np.abs(p[:, 0] - mid[0, 0]); t = np.clip((p[:, 0] - mid[0, 0]) / (mid[-1, 0] - mid[0, 0]), 0, 1); c0 = np.stack([np.interp(t, np.linspace(0, 1, 5), mid[:, k]) for k in range(3)], 1); h = np.clip((p[:, 1] - c0[:, 1]) / .006, -1, 1); k = t * 4; i = np.minimum(k.astype(int), 3); tan = nrm(np.diff(mid, axis=0))[i]
         q, fi, bc = closest(H.v, H.f, p, 10); vn = glb.normals(H.v, H.f); nn = nrm((vn[H.f[fi]] * bc[..., None]).sum(1)); upd = (np.interp(t, [0, .2, .55, 1], [1.2, .6, .18, .0]) - h * .45) * up; d0 = nrm(tan + np.array([0, 1, 0]) * upd[:, None] + rng.normal(0, .06, (n, 3)))
-        P, O = grow(q, nn, H.skin, length * np.interp(t, [0, .3, 1], [.85, 1, .7]) * (.6 + .6 * rng.random(n)), lambda pp, m_, tt: nrm(d0 - (d0 * m_).sum(1, keepdims=True) * m_), rng, K=4, lift=.30, gravity=0, stiff=.5, clear=.0003); c = color(n); r = ribbons(P, O, width * (.7 + .6 * rng.random(n)), c, c * 1.2, rng, root_dark=.85, taper=.1); parts.append((r, follow(morphs, H.v, H.f, fi, bc, r[4])))
+        P, O = grow(q, nn, H.skin, length * np.interp(t, [0, .3, 1], [.85, 1, .7]) * (.6 + .6 * rng.random(n)), lambda pp, m_, tt: nrm(d0 - (d0 * m_).sum(1, keepdims=True) * m_), rng, K=4, lift=.30, gravity=0, stiff=.5, clear=.0003); c = color(n); r = ribbons(P, O, width * (.7 + .6 * rng.random(n)), c, c * 1.2, rng, root_dark=.85, taper=.1, card=card); parts.append((r, follow(morphs, H.v, H.f, fi, bc, r[4])))
     return join(parts)
 
 

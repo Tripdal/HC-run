@@ -28,7 +28,7 @@ def eye_texture(iris=(.23, .115, .05), res=512, seed=1, ring=.35, age=0., white=
     return (np.clip(to_srgb(o), 0, 1) * 255).round().astype(np.uint8), (np.dstack([np.ones_like(ro), ro, np.zeros_like(ro)]) * 255).astype(np.uint8)
 
 
-def eyeball(c, R, lids=None, seg=28):
+def eyeball(c, R, lids=None, seg=28, shade=(.30, .56), soft=(.0014, .0021)):
     """returns (v,f,uv,col), cornea (v,f). optical axis +Z"""
     ths = np.radians(np.r_[np.linspace(0, IR - 2, 7), IR, np.linspace(IR + 4, 110, 11)]); V, UV = [[0, 0, R * np.cos(np.radians(IR)) - .0004]], [[.5, .5]]; zl = R * np.cos(np.radians(IR))
     for t in ths[1:]:
@@ -53,7 +53,7 @@ def eyeball(c, R, lids=None, seg=28):
         from scipy.spatial import cKDTree
         q = lids - c; w = V.copy(); front = w[:, 2] > 0; d, i = cKDTree(q[:, :2]).query(w[:, :2]); up = np.clip(q[i][:, 1] / .004 * .5 + .5, 0, 1); from matplotlib.path import Path
         o = np.argsort(np.arctan2(q[:, 1], q[:, 0])); ins = Path(q[o][:, :2]).contains_points(w[:, :2]); d = np.where(ins, d, 0)
-        s = 1 - np.exp(-d / (.0014 + .0021 * up)); col = (.30 + .56 * s)[:, None] * np.array([1., .965, .93]); col[~front] = .3
+        s = 1 - np.exp(-d / (soft[0] + soft[1] * up)); col = (shade[0] + shade[1] * s)[:, None] * np.array([1., .965, .93]); col[~front] = .3
     return (V + c, np.array(F), UV, col), (np.array(CV) + c, np.array(CF))
 
 

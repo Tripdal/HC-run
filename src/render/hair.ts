@@ -25,9 +25,9 @@ export function softHair(scene: Group, tips: boolean) {
       if (strand) n.along = (varying(cameraViewMatrix.mul(vec4((modelNormalMatrix as N).mul(tangentLocal), 0)).xyz as N) as N).normalize();
       const a = (texture(src.map!) as N).a, px = (uv() as N).mul(vec2(textureSize(texture(src.map!) as N, 0 as N) as N)), dx = dFdx(px) as N, dy = dFdy(px) as N, lod = (max(log2(max(dot(dx, dx), dot(dy, dy)) as N) as N, 0) as N).mul(0.5);
       const va = src.vertexColors ? (vertexColor() as N).a : float(1); const loose = smoothstep(0.24, 0.26, (uv() as N).x) as N; // the first two columns of the strand texture are the dense under-layer: it stays closed at any distance
-      n.opacityNode = a.mul(va).mul(lod.mul(strand ? mix(0.6, 0.18, loose) : 0.28).add(1)).clamp(0, 1).mul(brow ? 0.8 : 1); if (soft) { n.transparent = true; n.depthWrite = false; n.alphaTest = 0.03; } else { n.alphaTest = tips ? 0.5 : 0.38; if (strand && tips) n.alphaTestNode = float(0.5).add(lod.mul(0.06).clamp(0, 0.2).mul(loose)) as N; } return n;
+      n.opacityNode = a.mul(va).mul(lod.mul(strand ? mix(0.6, 0.18, loose) : 0.28).add(1)).clamp(0, 1).mul(brow ? 0.8 : 1); if (soft) { n.transparent = true; n.depthWrite = false; n.alphaTest = 0.03; if (brow) { n.polygonOffset = true; n.polygonOffsetFactor = n.polygonOffsetUnits = -2; } } else { n.alphaTest = tips ? 0.5 : 0.38; if (strand && tips) n.alphaTestNode = float(0.5).add(lod.mul(0.06).clamp(0, 0.2).mul(loose)) as N; } return n;
     };
-    if (brow) { m.visible = tips; m.material = make(true); m.renderOrder = 3; m.castShadow = false; continue; } // brow hairs are thinner than a pixel: only soft, over the painted brows
+    if (brow) { m.material = make(true); m.renderOrder = 3; m.castShadow = false; continue; } // brow hairs are thinner than a pixel: only soft, over the painted brows
     m.material = make(false); if (tips) { const t = m.clone() as Mesh; t.name = m.name + 'Tips'; t.material = make(true); t.renderOrder = 3; t.userData.tips = true; m.parent!.add(t); }
   }
 }

@@ -8,6 +8,7 @@ import { Materials, uTime } from '../render/materials.ts';
 import { World } from '../render/World.ts';
 import { bindRibs } from '../render/skinFix.ts';
 import { softHair } from '../render/hair.ts';
+import { clearEyes } from '../render/eyes.ts';
 import { lodReady } from '../render/lod.ts';
 import { Climate, uDusk } from '../render/season.ts';
 import { Post } from '../render/Post.ts';
@@ -50,7 +51,7 @@ export class Stage {
     const [road, square, mosaic, roof, stone, plaster, damaged, planks] = await tex; this.mats.build({ road, square, mosaic, roof, stone, plaster, damaged, planks }); this.world.buildGround(this.mats); await Promise.all([this.world.buildTown(this.mats, tick), sky, items]); this.fx = new Fx(this.mats.noise, this.q.particles); this.scene.add(this.fx.root); await lodReady; await this.world.buildProps(a, race); this.post = new Post(this.renderer, this.scene, this.cam, this.q); this.rig.onCut = () => { this.post.cutFrames = 2; };
   }
   async loadRest() { const plan = this.world.decor.plan(); await Promise.all([this.world.buildLandmarks(this.assets), this.world.buildTrees(this.assets), this.world.decor.build(this.assets, plan)]); await this.world.buildCrowd(this.assets); }
-  avatarScene(url: string): Promise<Group> { return this.assets.scene(url).then((g) => { softHair(g, !/\.lod\./.test(url) && this.q.name !== 'dev'); bindRibs(g); return g; }); }
+  avatarScene(url: string): Promise<Group> { return this.assets.scene(url).then((g) => { softHair(g, !/\.lod\./.test(url) && this.q.name !== 'dev'); clearEyes(g); bindRibs(g); return g; }); }
 
   /** Sun, sky and weather of the month at metre `s`. */
   private season(dt: number, s: number) { const c = this.climate, k = uDusk.value; c.update(dt, s); this.sun.intensity = 6.2 * c.sunK; this.sun.color.setHex(0xffd3a0).lerp(c.sunCol, 0.75); this.scene.environmentIntensity = 0.7 * c.env; this.amb.intensity = 0.12 + k * 1.15; this.amb.color.setHex(0xffe2c4).lerp(BLUE, k); this.amb.groundColor.setHex(0xffe2c4).lerp(WARM, k); if (this.post) this.post.sunK = c.glow.value; }
