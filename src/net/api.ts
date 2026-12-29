@@ -33,5 +33,7 @@ export async function ghosts(rival: string | null, ownBest: Run | null): Promise
 }
 export async function avatars(): Promise<AvatarInfo[]> {
   const def = ((await (await get(`${BASE}avatars/index.json`)).json()) as AvatarInfo[]).map((a) => ({ ...a, file: `${BASE}avatars/${a.file}`, lod: `${BASE}avatars/${a.lod}`, thumb: `${BASE}avatars/${a.thumb}` }));
-  try { const own = (await (await get('/api/avatars', 6000)).json()) as AvatarInfo[]; return [...own.map((a) => ({ ...a, photo: true })), ...def]; } catch { return def; }
+  // photo avatars come first; one that is also published in public/avatars is listed once, the server's copy wins
+  const own = await get('/api/avatars', 6000).then((r) => r.json() as Promise<AvatarInfo[]>).catch(() => [] as AvatarInfo[]), rest = def.filter((a) => !own.some((o) => o.id === a.id));
+  return [...own.map((a) => ({ ...a, photo: true })), ...rest.filter((a) => a.photo), ...rest.filter((a) => !a.photo)];
 }

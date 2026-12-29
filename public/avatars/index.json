@@ -56,5 +56,12 @@
   "lod": "scammer2.lod.glb",
   "thumb": "scammer2.thumb.webp",
   "role": "npc"
+ },
+ {
+  "id": "player",
+  "file": "player.glb",
+  "lod": "player.lod.glb",
+  "thumb": "player.thumb.webp",
+  "photo": true
  }
 ]

@@ -46,7 +46,7 @@ caddy reverse-proxy --from game.example.com --to localhost:8787
 [Caddy](https://caddyserver.com) gets the certificate by itself. The leaderboard and ghosts live in the `cart-data` volume. Keep one instance only, because the database is a single file.
 With your own certificate and no proxy: `TLS_CERT=cert.pem TLS_KEY=key.pem npm start`.
 
-Settings (environment variables): `PORT`, `HOST`, `DATA_DIR`, `TLS_CERT`, `TLS_KEY`, `TRUST_PROXY=1` (only behind a proxy), `PHOTO_AVATARS=private` (hides photo avatars from everyone).
+Settings (environment variables): `PORT`, `HOST`, `DATA_DIR`, `TLS_CERT`, `TLS_KEY`, `TRUST_PROXY=1` (only behind a proxy), `PHOTO_AVATARS=private` (hides the photo avatars in `data/`, not the one in `public/avatars/`).
 
 ## Avatars from photos
 
@@ -77,14 +77,14 @@ npm run delete-person -- <name> [nickname]
 
 This also deletes all side-by-side comparison pictures, because they show the photo. Run it on every computer that has the data. Runs driven with another avatar are found only by nickname, so add it. Phones that already loaded the avatar drop it the next time they open the game online.
 
-`input/` and `data/` are ignored by git and by Docker, so a fresh clone has no photo avatars. Unzip `player-avatar.zip` in the project folder to get the main driver back. Everything measured from a photo (shape, colours, beard outline) is in `input/players/<name>.json`, which is private too; without it the avatar tools build a neutral person.
+`input/` and `data/` are ignored by git and by Docker, so photos and new photo avatars never reach GitHub by themselves. The main driver's finished 3D avatar is the one exception: they agreed to have it in `public/avatars/player.*`, so **everyone who can open the project or the page can see and download it**. `delete-person` removes it from there too, but older versions in the git history keep it. Everything measured from a photo (shape, colours, beard outline) is in `input/players/<name>.json`, which is private too; without it the avatar tools build a neutral person.
 
 ## Publish as a GitHub page
 
 1. Settings, Pages, Source: **GitHub Actions** (once).
 2. Actions, **Publish game page**, **Run workflow**. Repeat this step after every change you want online.
 
-The page is public and has no server: results stay on each device, and challenges, `/screen` and photo avatars are missing. `npm run build:pages` builds the same files into `dist` for any other web server.
+The page is public and has no server: results stay on each device, and challenges and `/screen` are missing. Of the photo avatars, only those listed in `public/avatars/index.json` with `"photo": true` are on the page. `npm run build:pages` builds the same files into `dist` for any other web server.
 
 ## Change things
 
