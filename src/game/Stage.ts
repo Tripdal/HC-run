@@ -15,6 +15,8 @@ import { Post } from '../render/Post.ts';
 import { Fx } from '../render/Fx.ts';
 import { CameraRig } from '../render/CameraRig.ts';
 import type { Quality } from '../render/quality.ts';
+import { BlackWatch, pickGL, rescue } from '../render/rescue.ts';
+import { shrink } from '../render/shrink.ts';
 import { ITEM_IDS, ITEMS, type ItemId } from '../config/items.ts';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -29,9 +31,15 @@ export class Stage {
   constructor(q: Quality, host: HTMLElement) { this.q = q; this.host = host; this.world = new World(this.track, q, this.mats); this.climate = new Climate(this.track, q.particles); this.scene.add(this.climate.fall); this.rig = new CameraRig(this.cam, this.track); }
 
   async init() {
-    const force = new URLSearchParams(location.search).get('gl') === '1'; this.renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL: force } as N); const r = this.renderer; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 0.62; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; await r.init(); this.backend = (r.backend as N).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; this.host.prepend(r.domElement); this.assets = new Assets(r); this.assets.aniso = this.q.anisotropy;
+    const force = pickGL(); this.renderer = new WebGPURenderer({ antialias: false, powerPreference: 'high-performance', forceWebGL: force } as N); const r = this.renderer; r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 0.62; r.shadowMap.enabled = true; r.shadowMap.type = PCFShadowMap; await r.init(); const old = r.onDeviceLost; r.onDeviceLost = (i: N) => { old.call(r, i); this.fail(`lost ${i?.message ?? ''}`); }; this.backend = (r.backend as N).isWebGPUBackend ? 'WebGPU' : 'WebGL 2'; this.host.prepend(r.domElement); this.assets = new Assets(r); this.assets.aniso = this.q.anisotropy;
     this.ro = () => this.resize(); addEventListener('resize', this.ro); this.resize(); this.scene.add(this.world.root); this.light();
   }
+  /** The picture is gone: restart in an easier mode, or say so when there is none. */
+  onDead: () => void = () => {}; private watch = new BlackWatch();
+  private fail(why: string) { rescue({ q: this.q.name, gl: this.backend !== 'WebGPU' }, why, () => this.onDead()); }
+  /** Call after a rendered frame of the running game. */
+  look(dt: number) { if (this.watch.check(this.renderer.domElement, dt)) this.fail('black picture'); }
+  lookSoon() { this.watch.soon(); }
   resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 3) > 1.5 ? this.q.pixelRatio * this.scale : Math.min(devicePixelRatio, this.q.pixelRatio) * this.scale); this.renderer.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.csmFov = 0; }
   private light() {
     const s = this.sun, q = this.q; s.position.copy(SUN).multiplyScalar(140); s.castShadow = true; s.shadow.mapSize.set(q.shadowSize, q.shadowSize); s.shadow.bias = -0.00035; s.shadow.normalBias = 0.035; s.shadow.radius = 2.2; const c = s.shadow.camera, e = 34; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 420; this.scene.add(s, s.target);
@@ -51,7 +59,7 @@ export class Stage {
     const [road, square, mosaic, roof, stone, plaster, damaged, planks] = await tex; this.mats.build({ road, square, mosaic, roof, stone, plaster, damaged, planks }); this.world.buildGround(this.mats); await Promise.all([this.world.buildTown(this.mats, tick), sky, items]); this.fx = new Fx(this.mats.noise, this.q.particles); this.scene.add(this.fx.root); await lodReady; await this.world.buildProps(a, race); this.post = new Post(this.renderer, this.scene, this.cam, this.q); this.rig.onCut = () => { this.post.cutFrames = 2; };
   }
   async loadRest() { const plan = this.world.decor.plan(); await Promise.all([this.world.buildLandmarks(this.assets), this.world.buildTrees(this.assets), this.world.decor.build(this.assets, plan)]); await this.world.buildCrowd(this.assets); }
-  avatarScene(url: string): Promise<Group> { return this.assets.scene(url).then((g) => { softHair(g, !/\.lod\./.test(url) && this.q.name !== 'dev'); clearEyes(g); bindRibs(g); return g; }); }
+  avatarScene(url: string): Promise<Group> { return this.assets.scene(url).then(async (g) => { const low = this.q.name === 'dev' || this.q.name === 'light'; if (low) await shrink(g); softHair(g, !/\.lod\./.test(url) && !low); clearEyes(g); bindRibs(g); return g; }); }
 
   /** Sun, sky and weather of the month at metre `s`. */
   private season(dt: number, s: number) { const c = this.climate, k = uDusk.value; c.update(dt, s); this.sun.intensity = 6.2 * c.sunK; this.sun.color.setHex(0xffd3a0).lerp(c.sunCol, 0.75); this.scene.environmentIntensity = 0.7 * c.env; this.amb.intensity = 0.12 + k * 1.15; this.amb.color.setHex(0xffe2c4).lerp(BLUE, k); this.amb.groundColor.setHex(0xffe2c4).lerp(WARM, k); if (this.post) this.post.sunK = c.glow.value; }

@@ -62,7 +62,7 @@ export class Decor {
   // ------------------------------------------------------------ pavements
   /** Chooses the places first, so that people and trees can keep clear of them. */
   plan(): Map<string, { s: number; m: Matrix4 }[]> {
-    const w = this.w, t = w.track, r = rng(512), out = new Map<string, { s: number; m: Matrix4 }[]>(), add = (n: string, s: number, m: Matrix4) => (out.get(n) ?? out.set(n, []).get(n)!).push({ s, m }), step = w.q.name === 'dev' ? 11 : 5.6;
+    const w = this.w, t = w.track, r = rng(512), out = new Map<string, { s: number; m: Matrix4 }[]>(), add = (n: string, s: number, m: Matrix4) => (out.get(n) ?? out.set(n, []).get(n)!).push({ s, m }), step = w.q.name === 'dev' ? 11 : w.q.name === 'light' ? 8 : 5.6;
     const busy = (s: number, sd: number, l: number) => this.taken.some((q) => q[1] === sd && Math.abs(q[0] - s) < q[2] + l) || OBSTACLES.some((o) => Math.sign(o.d) === sd && Math.abs(o.d) > t.main.at(o.s).hw - 3.4 && Math.abs(o.s - s) < 1.6 + l) || Math.abs(((s - 14) % 23) - (sd > 0 ? 0 : 0)) < 0.9 || RAMPS.some((q) => s > q.s - 1 && s < q.s + q.len + 1 && Math.abs(q.d) + q.w / 2 > t.main.at(s).hw - 2.5);
     const n = [0, 0]; for (const sd of [1, -1]) for (let s = 24 + (sd > 0 ? 0 : step / 2); s < 1132; s += step * (0.8 + r() * 0.4)) {
       const k = monthAt(s), z = t.main.at(s), list = STREET[k]; if (s > SHORTCUT.from - 8 && s < SHORTCUT.to + 6 && w.nearCut(s, sd)) continue; const j = sd > 0 ? 0 : 1, th = list[(n[j]++ + j * 3) % list.length], [name, gap, sc = 1] = th; if (busy(s, sd, 0.7 * (name === 'tree' ? 1 : sc))) continue;
@@ -83,7 +83,7 @@ export class Decor {
   }
   // ------------------------------------------------------------ Christmas lights
   private lights(tree: Vector3) {
-    const t = this.w.track, pts: Vector3[] = [], cols: number[] = [], add = (p: Vector3, c: number) => { pts.push(p); cols.push(c); }, dev = this.w.q.name === 'dev' ? 2 : 1;
+    const t = this.w.track, pts: Vector3[] = [], cols: number[] = [], add = (p: Vector3, c: number) => { pts.push(p); cols.push(c); }, dev = this.w.q.name === 'dev' ? 2 : this.w.q.name === 'light' ? 1.5 : 1;
     const wire = (a: Vector3, b: Vector3, sag: number, gap: number, warm = false) => { const n = Math.round(a.distanceTo(b) / (gap * dev)); for (let i = 1; i < n; i++) { const u = i / n, p = a.clone().lerp(b, u); p.y -= Math.sin(u * Math.PI) * sag; add(p, warm ? 5 : (i + pts.length) % 5); } };
     for (let s = 1104, k = 0; s < 1136; s += 6, k++) wire(t.point(s, t.main.at(s).hw, 6.4), t.point(s + 3, -t.main.at(s + 3).hw, 6.4), 0.9, 0.5, k % 2 > 0);
     for (let s = 40, k = 0; s < 112; s += 18, k++) wire(t.point(s + 8, Math.min(8, t.main.at(s).hw), 6.2), t.point(s + 10, -Math.min(8, t.main.at(s).hw), 6.2), 0.9, 0.6, k % 2 > 0);

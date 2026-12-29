@@ -21,7 +21,7 @@ Open http://localhost:8787 to play and http://localhost:8787/screen on the big s
 | Keyboard | A/D or arrows | Space | F |
 | Gamepad | left stick | B or left trigger | A or X |
 
-Graphics: **Ultra** for a gaming computer, **High** for phones, **Dev** for weak laptops (for example an MX230). Change it in settings, or add `?q=ultra`, `?q=high` or `?q=dev` to the address. When a device cannot keep up, the game lowers only the internal resolution.
+Graphics: **Ultra** for a gaming computer, **High** for ordinary ones, **Light** for phones, **Dev** for the weakest devices. Change it in settings, or add `?q=ultra`, `?q=high`, `?q=light` or `?q=dev` to the address. Phones use WebGL 2 instead of WebGPU (`?gl=0` turns that off). If the graphics connection drops or the picture stays black, the game restarts by itself in an easier mode; the last such problem is shown at the bottom of the settings. When a device cannot keep up, the game lowers only the internal resolution.
 
 ## Give the demo
 
