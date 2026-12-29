@@ -22,7 +22,7 @@ export class CartView {
   dispose() { this.root.removeFromParent(); this.loose.removeFromParent(); }
   setAvatar(src: Group, pan?: Part[]) {
     if (this.rig) this.rig.root.removeFromParent(); this.rig = new AvatarRig(src); this.cart.add(this.rig.root);
-    if (pan) { const g = new Group(); for (const p of pan) { const m = new Mesh(p.geometry, p.material); m.castShadow = true; g.add(m); } const o = new Object3D(); g.rotation.set(0, 0, Math.PI / 2); g.position.set(0.02, 0, 0.26); g.rotation.order = 'YXZ'; g.rotation.y = Math.PI; o.add(g); this.rig.hold(o); }
+    if (pan) { const g = new Group(); for (const p of pan) { const m = new Mesh(p.geometry, p.material); m.castShadow = true; g.add(m); } const o = new Object3D(); g.position.set(0, -0.074, 0.205); g.scale.setScalar(1.18); o.add(g); this.rig.hold(o); }
     if (this.ghost) this.ghostify(this.rig.root);
   }
   /** Replaces materials with a see-through, softly glowing version. */

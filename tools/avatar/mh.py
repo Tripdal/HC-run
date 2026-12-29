@@ -178,7 +178,7 @@ MORPHS = {
     'eyeBlinkLeft': {'eye-left-closure': 1}, 'eyeBlinkRight': {'eye-right-closure': 1},
     'eyeWide': {'eye-left-opened-up': 1, 'eye-right-opened-up': 1},
     'jawOpen': {'mouth-open': 1},
-    'mouthSmile': {'mouth-corner-puller': .9, 'mouth-elevation': .25, 'eye-left-slit': .25, 'eye-right-slit': .25},
+    'mouthSmile': {'mouth-corner-puller': 1.25, 'mouth-retraction': .4, 'mouth-upward-retraction': .45, 'mouth-part-later': .35, 'eye-left-slit': .15, 'eye-right-slit': .15, 'eyebrows-left-extern-up': .25, 'eyebrows-right-extern-up': .25},
     'mouthFrown': {'mouth-depression': .8, 'mouth-depression-retraction': .4},
     'mouthFunnel': {'mouth-protusion': .6, 'mouth-pursing': .5, 'mouth-open': .25},
     'browUp': {'eyebrows-left-up': 1, 'eyebrows-right-up': 1, 'eyebrows-left-inner-up': .3, 'eyebrows-right-inner-up': .3},
