@@ -12,6 +12,8 @@ function light(g: BufferGeometry, keep: number): BufferGeometry {
   const [r] = MeshoptSimplifier.simplifyWithAttributes(idx, pos, 3, uvs, 2, [0.5, 0.5], null, want, 0.5, ['Permissive']); // may merge across texture seams, but keeps the picture in place
   o = new BufferGeometry(); for (const k of Object.keys(g.attributes)) o.setAttribute(k, g.attributes[k]); o.setIndex(new BufferAttribute(r.slice(), 1)); made.set(g, o); return o;
 }
+/** The whole model with fewer triangles, for small things that are never seen up close. */
+export const simpler = (parts: Part[], keep: number): Part[] => parts.map((p) => (p.geometry.index ? { ...p, geometry: light(p.geometry, keep) } : p));
 /** Many copies of one model: full detail near the player, light version further away, nothing beyond `far`. */
 export class Lod {
   ms: Matrix4[]; dirty = true; private sets: InstancedMesh[][] = [[], []]; private ph: InstancedBufferAttribute[] = []; private near: number; private far: number; private last: Vector3 | null = null;

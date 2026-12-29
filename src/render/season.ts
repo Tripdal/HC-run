@@ -26,9 +26,11 @@ export class SeasonMap {
   }
   /** (snow, autumn, blossom) at a world position. */
   at(xz: N = (positionWorld as N).xz): N { return (texture(this.map, xz.sub(vec2(this.mid.x, this.mid.z)).div(vec2(EXT[0], EXT[1])).add(0.5), float(0)) as N).rgb; }
-  private n(k: number): N { return texture(this.noise, (positionWorld as N).xz.mul(1 / k)) as N; }
-  /** How much snow lies here (0–1). `bare` keeps places free, for example wheel tracks. */
-  snow(bare: N = float(0)): N { const n = this.n(13), f = this.n(1.9), h = n.r.mul(0.62).add(f.g.mul(0.38)) as N, s = this.at().r as N; return smoothstep(0, 0.16, s.mul(1.12).sub(bare).sub(h)) as N; }
+  n(k: number): N { return texture(this.noise, (positionWorld as N).xz.mul(1 / k)) as N; }
+  /** How deep the snow lies here, below 0 = none. `bare` keeps places free, for example wheel tracks. */
+  depth(bare: N = float(0)): N { const h = this.n(13).r.mul(0.56).add(this.n(2.3).g.mul(0.34)).add(this.n(0.95).b.mul(0.1)) as N; return (this.at().r as N).mul(1.12).sub(bare).sub(h) as N; }
+  /** The same as a cover from 0 to 1. */
+  snow(bare: N = float(0)): N { return smoothstep(0, 0.08, this.depth(bare)) as N; }
   /** Snow that only lies on surfaces facing up. */
   cap(): N { const up = (normalWorldGeometry as N).y as N, n = this.n(0.9); return (smoothstep(0.32, 0.62, up.add(n.g.sub(0.5).mul(0.5))) as N).mul(smoothstep(0.12, 0.6, this.at().r)) as N; }
   /** Leaves in autumn and petals in spring on the ground: colour in rgb, cover in a. Every cell of the ground holds one leaf at a random place, turned at random. */

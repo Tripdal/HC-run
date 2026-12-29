@@ -1,14 +1,16 @@
 import { BufferAttribute, BufferGeometry, Color, Matrix4, Path, Shape, ShapeUtils, Vector2, Vector3 } from 'three/webgpu';
 
 const v = new Vector3(), n = new Vector3();
+/** Colours are stored as half their value, so that they may go up to 2. Materials read them with `tint()`. */
+export const COLOR_SCALE = 0.5;
 /** Collects quads, boxes and shapes for one material and turns them into a single geometry. UVs are in metres. */
 export class MeshBuilder {
   pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; aux: number[] = []; idx: number[] = [];
-  m = new Matrix4(); private c = new Color(1, 1, 1); /** free value per vertex: height above the street, or glow */ a = 0; useY = false; y0 = 0;
-  color(c: Color | number) { this.c.set(c as Color); return this; }
+  m = new Matrix4(); private c = new Color(1, 1, 1); /** free value per vertex: height above the street, or glow */ a = 0; useY = false; y0 = 0; /** surface pattern, 0 to 1: see materials.ts */ k = 0;
+  color(c: Color | number, k = 0) { this.c.set(c as Color); this.k = k; return this; }
   vert(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, w: number) {
     v.set(x, y, z).applyMatrix4(this.m); n.set(nx, ny, nz).transformDirection(this.m);
-    this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, w); this.col.push(this.c.r, this.c.g, this.c.b); this.aux.push(this.useY ? y - this.y0 : this.a);
+    this.pos.push(v.x, v.y, v.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, w); this.col.push(this.c.r, this.c.g, this.c.b, this.k); this.aux.push(this.useY ? y - this.y0 : this.a);
     return this.pos.length / 3 - 1;
   }
   /** Quad from four corners (counter-clockwise seen from the front). */
@@ -47,12 +49,15 @@ export class MeshBuilder {
   }
   get empty() { return !this.idx.length; }
   build(): BufferGeometry {
-    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(this.nor), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2));
-    g.setAttribute('color', new BufferAttribute(new Float32Array(this.col), 3)); g.setAttribute('aux', new BufferAttribute(new Float32Array(this.aux), 1)); g.setIndex(this.pos.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(this.idx), 1) : new BufferAttribute(new Uint16Array(this.idx), 1)); g.computeBoundingSphere(); return g;
+    const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(this.pos), 3)); const n8 = new Int8Array((this.nor.length / 3) * 4); for (let i = 0, o = 0; i < this.nor.length; i += 3, o += 4) { n8[o] = Math.round(this.nor[i] * 127); n8[o + 1] = Math.round(this.nor[i + 1] * 127); n8[o + 2] = Math.round(this.nor[i + 2] * 127); } g.setAttribute('normal', new BufferAttribute(n8, 4, true)); g.setAttribute('uv', new BufferAttribute(new Float32Array(this.uv), 2));
+    const c16 = new Uint16Array(this.col.length); for (let i = 0; i < c16.length; i++) c16[i] = Math.min(1, Math.max(0, i % 4 === 3 ? this.col[i] : this.col[i] * COLOR_SCALE)) * 65535; g.setAttribute('color', new BufferAttribute(c16, 4, true)); g.setAttribute('aux', new BufferAttribute(new Float32Array(this.aux), 1)); g.setIndex(this.pos.length / 3 > 65535 ? new BufferAttribute(new Uint32Array(this.idx), 1) : new BufferAttribute(new Uint16Array(this.idx), 1)); g.computeBoundingSphere(); return g;
   }
 }
 export function rectPath(x: number, y: number, w: number, h: number) { return new Path([new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, y + h), new Vector2(x, y + h)]); }
 /** Opening with a round or flattened arch on top. */
-export function archPath(x: number, y: number, w: number, h: number, rise = w / 2, seg = 8) {
+export function archPath(x: number, y: number, w: number, h: number, rise = w / 2, seg = 7) {
   const p = [new Vector2(x, y), new Vector2(x + w, y)], sy = y + h - rise; for (let i = 0; i <= seg; i++) { const a = (i / seg) * Math.PI; p.push(new Vector2(x + w / 2 + (Math.cos(a) * w) / 2, sy + Math.sin(a) * rise)); } return new Path(p);
 }
+
+/** Opening with a pointed gothic top. */
+export function pointPath(x: number, y: number, w: number, h: number, rise = w * 0.75) { const sy = y + h - rise, c = x + w / 2; return new Path([new Vector2(x, y), new Vector2(x + w, y), new Vector2(x + w, sy), new Vector2(x + w * 0.9, sy + rise * 0.5), new Vector2(x + w * 0.72, sy + rise * 0.82), new Vector2(c, y + h), new Vector2(x + w * 0.28, sy + rise * 0.82), new Vector2(x + w * 0.1, sy + rise * 0.5), new Vector2(x, sy)]); }

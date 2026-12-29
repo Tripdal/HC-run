@@ -128,6 +128,7 @@ Everything in this game except the Home Credit logo may be used commercially. No
 | Carousel | model carousel | Mint (mint.gg) | CC0 1.0 Universal | https://mint.gg/free-3d-models/carousel |
 | Tree Small 02 | tree pictures (rendered to cards) | Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/tree_small_02 |
 | Island Tree 02 | tree pictures (rendered to cards) | Rob Tuytel, Rico Cilliers | CC0 1.0 | https://polyhaven.com/a/island_tree_02 |
+| House pictures: shop names and displays, doors, house signs, stucco, railings, flowers | drawn by `src/render/atlas.ts` when the game starts, no file; all shop names are invented | made for this game | - | - |
 | Wasteland Clouds (Pure Sky) | sky and light | Jarod Guest, Sergej Majboroda | CC0 1.0 | https://polyhaven.com/a/wasteland_clouds_puresky |
 
 ## Avatars (parts and tools)

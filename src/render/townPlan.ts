@@ -1,11 +1,26 @@
 import type { Track } from '../sim/Track.ts';
 import { SHORTCUT, type Zone } from '../config/track.ts';
 import { rng } from '../sim/rng.ts';
+import { monthAt } from '../config/year.ts';
 
-export interface Plot { x: number; z: number; /** facade direction, unit */ ux: number; uz: number; /** towards the street, unit */ nx: number; nz: number; w: number; depth: number; yHi: number; yLo: number; hiAtStart: boolean; zone: Zone; s: number; seed: number; side: number; detail: number; alley?: boolean }
+export interface Plot { x: number; z: number; /** facade direction, unit */ ux: number; uz: number; /** towards the street, unit */ nx: number; nz: number; w: number; depth: number; yHi: number; yLo: number; hiAtStart: boolean; zone: Zone; s: number; seed: number; side: number; /** 2 = full, 1 = simpler for phones, 0 = second row */ detail: number; look?: Look }
+export type Style = 'renaissance' | 'sgraffito' | 'baroque' | 'gothic' | 'empire' | 'nouveau' | 'timber' | 'burgher';
+/** What a house looks like. Chosen along the street, so that neighbours differ. `shop` is a number in SHOPS or -1. */
+export interface Look { style: Style; tint: number; shop: number; arcade: boolean; /** round tower */ corner: boolean; month: number; /** side walls that can be seen: at the lower and the higher metre */ open: [boolean, boolean] }
+/** Styles that fit each part of the town; repeated names are more likely. */
+const STYLES: Record<Zone, Style[]> = {
+  castle: ['renaissance', 'sgraffito', 'baroque', 'gothic', 'empire'], street: ['burgher', 'baroque', 'gothic', 'sgraffito', 'timber', 'burgher', 'empire', 'renaissance'], tram: ['nouveau', 'empire', 'baroque', 'burgher', 'nouveau', 'renaissance', 'gothic'],
+  market: ['renaissance', 'baroque', 'sgraffito', 'burgher', 'gothic', 'timber'], stairs: ['gothic', 'burgher', 'timber', 'renaissance'], lane: ['timber', 'gothic', 'burgher', 'sgraffito', 'burgher', 'baroque'], bridge: ['burgher'], steep: ['nouveau', 'burgher', 'baroque', 'timber', 'empire', 'gothic', 'sgraffito'], square: ['renaissance', 'baroque', 'sgraffito', 'empire', 'gothic', 'renaissance'],
+};
+function dress(plots: Plot[], simple: boolean) {
+  const r = rng(1716); for (const side of [1, -1]) { let before: Style[] = [], shop = side > 0 ? 0 : 7, n = 0, sinceTower = 3; for (const p of plots) { if (p.side !== side) continue; let list = STYLES[p.zone].filter((q) => !before.includes(q)); if (p.w > 10.5) list = list.filter((q) => q !== 'gothic' && q !== 'timber'); if (p.w < 8) list = list.filter((q) => q !== 'empire' && q !== 'nouveau'); if (!list.length) list = ['burgher'];
+    const style = list[Math.floor(r() * list.length)]; before = [style, ...before].slice(0, 2); const drop = p.yHi - p.yLo, arcade = p.w > 7 && drop < 1 && ((p.zone === 'square' && style !== 'empire' && r() < 0.75) || (p.zone === 'market' && r() < 0.35)), can = p.w > 6.6 && drop < 1.45 && style !== 'timber', hasShop = arcade || (can && r() < ({ castle: 0.25, street: 0.62, tram: 0.7, market: 0.8, stairs: 0, lane: 0.45, bridge: 0, steep: 0.65, square: 0.7 } as Record<Zone, number>)[p.zone]);
+    const corner = ++sinceTower > 4 && p.w > 9 && p.depth > 8 && (style === 'renaissance' || style === 'nouveau' || style === 'burgher' || style === 'baroque') && r() < 0.5; if (corner) sinceTower = 0; p.look = { style, tint: n++ + Math.floor(r() * 2), shop: hasShop ? (shop = (shop + 5) % 16) : -1, arcade, corner, month: monthAt(p.s), open: [false, false] }; p.detail = simple ? 1 : 2; }
+    const row = plots.filter((p) => p.side === side); row.forEach((p, i) => { const a = row[i - 1], e = row[i + 1]; p.look!.open = [!a || p.s - p.w / 2 - (a.s + a.w / 2) > 2, !e || e.s - e.w / 2 - (p.s + p.w / 2) > 2]; }); }
+}
 
 /** Splits both street sides into house plots. Depth is reduced until a house blocks neither the road nor the shortcut. */
-export function planTown(t: Track): Plot[] {
+export function planTown(t: Track, simple = false): Plot[] {
   const rnd = rng(4242), out: Plot[] = [], end = t.main.length;
   const clear = (x: number, z: number, pad: number) => { const m = t.main.project(x, z); if (Math.abs(m.d) < t.main.at(m.s).hw + pad && m.s > 0.5 && m.s < end - 0.5) return false; const c = t.cut.project(x, z); return !(Math.abs(c.d) < SHORTCUT.hw + pad && c.s > 1 && c.s < t.cut.length - 1); };
   for (const side of [1, -1]) {
@@ -24,7 +39,7 @@ export function planTown(t: Track): Plot[] {
       s = s1 + 0.02;
     }
   }
-  return out;
+  dress(out, simple); return out;
 }
 /** Simple houses further back, so that the town goes on behind the first row. */
 export function planBackRows(t: Track, front: Plot[]): Plot[] {

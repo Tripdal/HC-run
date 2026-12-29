@@ -94,6 +94,8 @@ The page is public and has no server: results stay on each device, and challenge
 | Months: start, weather, light, flags, slogans | `src/config/year.ts` |
 | Decorations in each month | `src/render/Decor.ts` |
 | Jokes at the start of a month | `m0` to `m11` in `src/config/texts.ts` |
+| Shops in the town (names, colours, goods in the window), house signs, stucco | `src/render/atlas.ts` |
+| Kinds of houses and their colours; which kind stands where | `src/render/house.ts`; `src/render/townPlan.ts` |
 | All texts, Czech and English | `src/config/texts.ts` |
 | Goods, weights, points | `src/config/items.ts` |
 | Track, thieves, obstacles | `src/config/track.ts` (raise `TRACK_VERSION`, then `npm run ghosts`) |
@@ -113,7 +115,7 @@ node tools/e2e.mjs desktop        # also: phone, offline (needs Playwright)
 | Download until the menu | 25 MB |
 | Download in total | 39.3 MB (limit was 40 MB), then more in the background for offline play |
 | Recorded run | 56 to 85 KB for the starter ghosts (limit was 200 KB) |
-| Triangles per frame, including shadows | Dev 1.1 to 1.4, High 2.5 to 3.0, Ultra 3.4 to 7.8 million (most at the Christmas market) |
+| Triangles per frame, including shadows | Light 1.4 to 1.5, Dev 1.0 to 1.1, High 2.5 to 3.2, Ultra 3.4 to 7.6 million (most at the Christmas market) |
 | Game logic per frame | about 1 ms, without drawing |
 
 **Not measured: frames per second.** The game was built on a server without a graphics card, so 60 fps on a phone and on a gaming computer is a goal, not a result. The Docker image was not built either (no Docker on that server); its install and start steps were run by hand. Also never tried on real hardware: iPhone and Android, WebGPU (only the WebGL2 path ran), tilt steering, vibration, gamepad, and how the sound feels. Test these on your devices before the demo.
