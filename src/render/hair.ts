@@ -27,6 +27,7 @@ export function softHair(scene: Group, tips: boolean) {
       const va = src.vertexColors ? (vertexColor() as N).a : float(1); const loose = smoothstep(0.24, 0.26, (uv() as N).x) as N; // the first two columns of the strand texture are the dense under-layer: it stays closed at any distance
       n.opacityNode = a.mul(va).mul(lod.mul(strand ? mix(0.6, 0.18, loose) : 0.28).add(1)).clamp(0, 1).mul(brow ? 0.8 : 1); if (soft) { n.transparent = true; n.depthWrite = false; n.alphaTest = 0.03; if (brow) { n.polygonOffset = true; n.polygonOffsetFactor = n.polygonOffsetUnits = -2; } } else { n.alphaTest = tips ? 0.5 : 0.38; if (strand && tips) n.alphaTestNode = float(0.5).add(lod.mul(0.06).clamp(0, 0.2).mul(loose)) as N; } return n;
     };
+    if (!tips && strand && (m.geometry.index?.count ?? 0) > 150000) m.userData.noShadow = true; // on phones a full beard would cost more in the shadows than all houses in view
     if (brow) { m.material = make(true); m.renderOrder = 3; m.castShadow = false; continue; } // brow hairs are thinner than a pixel: only soft, over the painted brows
     m.material = make(false); if (tips) { const t = m.clone() as Mesh; t.name = m.name + 'Tips'; t.material = make(true); t.renderOrder = 3; t.userData.tips = true; m.parent!.add(t); }
   }

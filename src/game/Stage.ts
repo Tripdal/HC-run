@@ -6,6 +6,7 @@ import type { Race } from '../sim/Race.ts';
 import { Assets, type Part } from '../render/assets.ts';
 import { Materials, uTime } from '../render/materials.ts';
 import { World } from '../render/World.ts';
+import { drawAtlas } from '../render/atlas.ts';
 import { bindRibs } from '../render/skinFix.ts';
 import { softHair } from '../render/hair.ts';
 import { clearEyes } from '../render/eyes.ts';
@@ -22,7 +23,7 @@ import { ITEM_IDS, ITEMS, type ItemId } from '../config/items.ts';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type N = any;
 export const SUN = new Vector3(0.81, 0, 0.59).normalize().multiplyScalar(Math.cos(0.4)).add(new Vector3(0, Math.sin(0.4), 0)).normalize();
-const BLUE = new Color(0x6d86d8), WARM = new Color(0xe08a4a);
+const BLUE = new Color(0x6d86d8), SKY = new Color(0x86b4ff), WARM = new Color(0xe08a4a);
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Renderer, scene, light and town. Shared by the game and the big screen. */
@@ -56,13 +57,13 @@ export class Stage {
   /** First part: everything needed for the start. The rest streams in while the menu or the first seconds run. */
   async loadFirst(race: Race) {
     const a = this.assets, S = (n: string) => a.set(n), tex = Promise.all(['road', 'square', 'mosaic', 'roof', 'stone', 'plaster', 'damaged', 'planks'].map(S)), sky = this.sky(), items = Promise.all(ITEM_IDS.map(async (id) => { this.models.set(id, await a.model(ITEMS[id].model)); }));
-    const [road, square, mosaic, roof, stone, plaster, damaged, planks] = await tex; this.mats.build({ road, square, mosaic, roof, stone, plaster, damaged, planks }); this.world.buildGround(this.mats); await Promise.all([this.world.buildTown(this.mats, tick), sky, items]); this.fx = new Fx(this.mats.noise, this.q.particles); this.scene.add(this.fx.root); await lodReady; await this.world.buildProps(a, race); this.post = new Post(this.renderer, this.scene, this.cam, this.q); this.rig.onCut = () => { this.post.cutFrames = 2; };
+    const [road, square, mosaic, roof, stone, plaster, damaged, planks] = await tex, k = this.q.name === 'high' || this.q.name === 'ultra' ? 1 : 0.5; await document.fonts?.load("700 40px 'Barlow Condensed'").catch(() => {}); this.mats.build({ road, square, mosaic, roof, stone, plaster, damaged, planks }, await drawAtlas(k, tick), k); this.world.buildGround(this.mats); await Promise.all([this.world.buildTown(this.mats, tick), sky, items]); this.fx = new Fx(this.mats.noise, this.q.particles); this.scene.add(this.fx.root); await lodReady; await this.world.buildProps(a, race); this.post = new Post(this.renderer, this.scene, this.cam, this.q); this.rig.onCut = () => { this.post.cutFrames = 2; };
   }
   async loadRest() { const plan = this.world.decor.plan(); await Promise.all([this.world.buildLandmarks(this.assets), this.world.buildTrees(this.assets), this.world.decor.build(this.assets, plan)]); await this.world.buildCrowd(this.assets); }
   avatarScene(url: string): Promise<Group> { return this.assets.scene(url).then(async (g) => { const low = this.q.name === 'dev' || this.q.name === 'light'; if (low) await shrink(g); softHair(g, !/\.lod\./.test(url) && !low); clearEyes(g); bindRibs(g); return g; }); }
 
   /** Sun, sky and weather of the month at metre `s`. */
-  private season(dt: number, s: number) { const c = this.climate, k = uDusk.value; c.update(dt, s); this.sun.intensity = 6.2 * c.sunK; this.sun.color.setHex(0xffd3a0).lerp(c.sunCol, 0.75); this.scene.environmentIntensity = 0.7 * c.env; this.amb.intensity = 0.12 + k * 1.15; this.amb.color.setHex(0xffe2c4).lerp(BLUE, k); this.amb.groundColor.setHex(0xffe2c4).lerp(WARM, k); if (this.post) this.post.sunK = c.glow.value; }
+  private season(dt: number, s: number) { const c = this.climate, k = uDusk.value; c.update(dt, s); this.sun.intensity = 6.2 * c.sunK; const b = c.blue.value * (1 - k); this.sun.color.setHex(0xffd3a0).lerp(c.sunCol, 0.75 + b * 0.25); this.scene.environmentIntensity = 0.7 * c.env * (1 - b * 0.22); /* clear days: warm sun, cool light from the sky in the shade */ this.amb.intensity = 0.12 + b * 0.75 + k * 1.15; this.amb.color.setHex(0xffe2c4).lerp(SKY, b).lerp(BLUE, k); this.amb.groundColor.setHex(0xffe2c4).lerp(WARM, k); if (this.post) this.post.sunK = c.glow.value; }
   render(dt: number, race: Race | null, focus: Vector3) {
     this.time += dt; uTime.value = this.time; this.world.update(dt, race, focus, this.time, this.cam.position); this.season(dt, race && !race.finished && focus.distanceToSquared(race.pos) < 900 ? race.progress : this.climate.find(focus)); this.fx.update(dt);
     if (!this.csm) { this.sun.target.position.copy(focus); this.sun.position.copy(SUN).multiplyScalar(140).add(focus); } else if (this.csm.camera && Math.abs(this.cam.fov - this.csmFov) > 1.5) { this.csmFov = this.cam.fov; this.csm.updateFrustums(); }

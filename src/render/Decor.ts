@@ -83,14 +83,14 @@ export class Decor {
   }
   // ------------------------------------------------------------ Christmas lights
   private lights(tree: Vector3) {
-    const t = this.w.track, pts: Vector3[] = [], cols: number[] = [], add = (p: Vector3, c: number) => { pts.push(p); cols.push(c); }, dev = this.w.q.name === 'dev' ? 2 : this.w.q.name === 'light' ? 1.5 : 1;
+    const t = this.w.track, pts: Vector3[] = [], cols: number[] = [], add = (p: Vector3, c: number) => { pts.push(p); cols.push(c); }, dev = this.w.q.name === 'dev' ? 2 : this.w.q.name === 'light' ? 1.8 : 1;
     const wire = (a: Vector3, b: Vector3, sag: number, gap: number, warm = false) => { const n = Math.round(a.distanceTo(b) / (gap * dev)); for (let i = 1; i < n; i++) { const u = i / n, p = a.clone().lerp(b, u); p.y -= Math.sin(u * Math.PI) * sag; add(p, warm ? 5 : (i + pts.length) % 5); } };
     for (let s = 1104, k = 0; s < 1136; s += 6, k++) wire(t.point(s, t.main.at(s).hw, 6.4), t.point(s + 3, -t.main.at(s + 3).hw, 6.4), 0.9, 0.5, k % 2 > 0);
     for (let s = 40, k = 0; s < 112; s += 18, k++) wire(t.point(s + 8, Math.min(8, t.main.at(s).hw), 6.2), t.point(s + 10, -Math.min(8, t.main.at(s).hw), 6.2), 0.9, 0.6, k % 2 > 0);
     for (const sd of [1, -1]) for (let s = 1152; s < t.finish + 30; s += 7.4) { wire(t.point(s, sd * 13.4, 3.4), t.point(s + 7.4, sd * 13.4, 3.4), 0.5, 0.45); }
     const top = tree.clone().add(V(0, 14.2, 0)); for (let k = 0; k < 14; k++) { const a = (k / 14) * 6.283, q = tree.clone().add(V(Math.sin(a) * 17, 5.2, Math.cos(a) * 17)); wire(top.clone().add(V(0, -0.6, 0)), q, 1.6, 0.62, k % 2 > 0); }
     for (let i = 0; i < 320 / dev; i++) { const u = i / (320 / dev), a = u * 6.283 * 11, rr = 4.7 * (1 - u) * 0.98 + 0.15; add(tree.clone().add(V(Math.sin(a) * rr, 2 + u * 11.4, Math.cos(a) * rr)), i % 6); }
-    const g = new IcosahedronGeometry(0.062, 1), ph = new Float32Array(pts.length).map((_, i) => i * 2.4); g.setAttribute('ph', new InstancedBufferAttribute(ph, 1)); void BufferAttribute; const m = new MeshBasicNodeMaterial(); m.colorNode = vec4((instanceColor as N).rgb.mul(mix(1.1, 4.2, uDusk)).mul((sin((uTime as N).mul(2.2).add(attribute('ph', 'float') as N)) as N).mul(0.35).add(0.8)), 1);
+    const g = new IcosahedronGeometry(0.066, 0), ph = new Float32Array(pts.length).map((_, i) => i * 2.4); g.setAttribute('ph', new InstancedBufferAttribute(ph, 1)); void BufferAttribute; const m = new MeshBasicNodeMaterial(); m.colorNode = vec4((instanceColor as N).rgb.mul(mix(1.1, 4.2, uDusk)).mul((sin((uTime as N).mul(2.2).add(attribute('ph', 'float') as N)) as N).mul(0.35).add(0.8)), 1);
     const im = new InstancedMesh(g, m, pts.length), o = new Matrix4(); pts.forEach((p, i) => { im.setMatrixAt(i, o.makeTranslation(p.x, p.y, p.z)); im.setColorAt(i, new Color(BULBS[cols[i]])); }); im.frustumCulled = false; this.w.near.add(im); this.w.glow([top.clone().add(V(0, 0.2, 0))], 3.4, 0xffd98a, 3); this.w.glow([0, 1, 2, 3, 4, 5].flatMap((k) => [1, -1].map((sd) => t.point(1156 + k * 14.8, sd * 14.4, 2.3))), 3.2, 0xffa04a, 0.7); void uv; void TRAM;
   }
 }

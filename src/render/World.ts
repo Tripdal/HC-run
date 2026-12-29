@@ -1,5 +1,5 @@
 import { AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, Object3D, PlaneGeometry, Quaternion, RingGeometry, Shape, Sprite, SpriteNodeMaterial, SphereGeometry, Vector2, Vector3 } from 'three/webgpu';
-import { attribute, cameraPosition, fract, vec2, positionLocal, sin, smoothstep, uv, vec3, vec4, texture, positionWorld, mix, color } from 'three/tsl';
+import { attribute, cameraPosition, fract, max as maxN, vec2, positionLocal, sin, smoothstep, uv, vec3, vec4, texture, positionWorld, mix, color } from 'three/tsl';
 import type { Assets, Part } from './assets.ts';
 import type { Materials } from './materials.ts';
 import { uTime } from './materials.ts';
@@ -7,7 +7,7 @@ import { SNOW, uDusk } from './season.ts';
 import { YEAR, monthAt } from '../config/year.ts';
 import { crowdMaterial, uRacer } from './crowd.ts';
 import { Decor } from './Decor.ts';
-import { Lod } from './lod.ts';
+import { Lod, simpler } from './lod.ts';
 import { archPath, MeshBuilder } from './MeshBuilder.ts';
 import { buildHouse, TownBuilders } from './house.ts';
 import { planBackRows, planTown } from './townPlan.ts';
@@ -39,17 +39,17 @@ export class World {
     const pave = (s: number) => { const f = (z: number) => { const k = t.main.at(Math.min(Math.max(s + z, 0), t.main.length)).zone; return k === 'square' || k === 'castle' || k === 'bridge' || k === 'market' ? 1 : 0; }; return (f(-4) + f(-2) + f(0) + f(2) + f(4)) / 5; };
     for (let c = 0; c < ends; c++) {
       const r = all.filter((s) => s >= c * CHUNK - 0.001 && s <= (c + 1) * CHUNK + 0.001); if (r.length < 2) continue; if (r[r.length - 1] < (c + 1) * CHUNK - 0.01 && c < ends - 1) r.push((c + 1) * CHUNK);
-      const strip = (cols: (s: number) => [number, number][] | null, mat: MeshStandardNodeMaterial, mixq = false) => {
+      const strip = (cols: (s: number) => [d: number, y: number, k?: number][] | null, mat: MeshStandardNodeMaterial, mixq = false) => {
         const pos: number[] = [], uvs: number[] = [], mq: number[] = [], idx: number[] = []; let prev = -1, pn = 0;
-        for (const s of r) { const cc = cols(s); if (!cc) { prev = -1; continue; } const b = pos.length / 3; for (const [d, y] of cc) { const p = t.point(s, d); pos.push(p.x, y < -90 ? p.y : p.y + y, p.z); uvs.push(d, s); if (mixq) mq.push(pave(s)); } if (prev >= 0 && pn === cc.length) for (let i = 0; i < cc.length - 1; i++) { const a = prev + i, e = b + i; idx.push(a, e, a + 1, a + 1, e, e + 1); } prev = b; pn = cc.length; }
+        for (const s of r) { const cc = cols(s); if (!cc) { prev = -1; continue; } const b = pos.length / 3; for (const [d, y, k] of cc) { const p = t.point(s, d); pos.push(p.x, y < -90 ? p.y : p.y + y, p.z); uvs.push(d, s); if (mixq) mq.push(k ?? pave(s)); } if (prev >= 0 && pn === cc.length) for (let i = 0; i < cc.length - 1; i++) { const a = prev + i, e = b + i; idx.push(a, e, a + 1, a + 1, e, e + 1); } prev = b; pn = cc.length; }
         if (!idx.length) return; const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2)); if (mixq) g.setAttribute('mixq', new BufferAttribute(new Float32Array(mq), 1)); g.setIndex(idx); g.computeVertexNormals(); const m = new Mesh(g, mat); m.receiveShadow = true; this.near.add(m);
       };
       const e = (s: number) => t.main.at(s).hw - t.sidewalk(s);
       strip((s) => { const k = e(s) - 0.02; return [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((q) => [q * k, 0]); }, mt.road, true);
       for (const sd of [-1, 1]) {
-        const o = (a: [number, number][]) => (sd > 0 ? a : a.map(([d, y]) => [-d, y] as [number, number]).reverse());
+        type C = [number, number, number?]; const o = (a: C[]) => (sd > 0 ? a : a.map(([d, y, k]) => [-d, y, k] as C).reverse());
         strip((s) => (t.sidewalk(s) ? o([[e(s) - 0.03, 0], [e(s) + 0.05, 0.03], [e(s) + 0.3, 0.012]]) : null), mt.curb);
-        strip((s) => (t.sidewalk(s) ? o([[e(s) + 0.3, 0.004], [t.main.at(s).hw + 0.5, 0.004]]) : null), mt.walk);
+        strip((s) => { const w = t.main.at(s).hw; return t.sidewalk(s) ? o([[e(s) + 0.3, 0.004, 0], [Math.max(e(s) + 0.35, w - 0.7), 0.004, 0], [w + 0.16, 0.004, 1], [w + 0.5, 0.004, 1]]) : null; }, mt.walk, true); // darker towards the wall
       }
       // tram rails, slightly above the setts
       const rail = (d: number) => strip((s) => (s > 60 && s < 560 ? [[d - 0.024, 0.012], [d + 0.024, 0.012]] : null), mt.rail), groove = (d: number) => strip((s) => (s > 60 && s < 560 ? [[d - 0.062, 0.006], [d + 0.062, 0.006]] : null), mt.groove);
@@ -72,13 +72,13 @@ export class World {
   // ---------------------------------------------------------------- town
   /** Builds houses. `near` first part gives a quick playable scene, the rest follows in steps. */
   async buildTown(mt: Materials, step: () => Promise<void>) {
-    const plots = planTown(this.track), back = this.q.backRows ? planBackRows(this.track, plots) : [], groups = new Map<number, typeof plots>(); this.houses = [...plots, ...back].map((p) => [p.x + (p.ux * p.w) / 2 - (p.nx * p.depth) / 2, p.z + (p.uz * p.w) / 2 - (p.nz * p.depth) / 2, Math.hypot(p.w, p.depth) / 2]);
+    const simple = this.q.name === 'light' || this.q.name === 'dev', plots = planTown(this.track, simple), back = this.q.backRows ? planBackRows(this.track, plots) : [], groups = new Map<number, typeof plots>(); this.houses = [...plots, ...back].map((p) => [p.x + (p.ux * p.w) / 2 - (p.nx * p.depth) / 2, p.z + (p.uz * p.w) / 2 - (p.nz * p.depth) / 2, Math.hypot(p.w, p.depth) / 2]);
     for (const p of plots) { const k = Math.floor(p.s / CHUNK); (groups.get(k) ?? groups.set(k, []).get(k)!).push(p); } let n = 0;
-    const add = (b: TownBuilders, g: Group, shadow: boolean) => { const mats = { wall: mt.wall, trim: mt.trim, stone: mt.stone, roof: mt.roof, wood: mt.wood, glass: mt.glass, cloth: mt.cloth }; for (const [k, v] of Object.entries(b.all())) { if (v.empty) continue; const m = new Mesh(v.build(), mats[k as keyof typeof mats]); m.castShadow = shadow && k !== 'glass'; m.receiveShadow = true; g.add(m); } };
+    const add = (b: TownBuilders, g: Group, shadow: boolean, all = false) => { const mats = { wall: mt.wall, trim: mt.trim, stone: mt.stone, roof: mt.roof, wood: mt.wood, glass: mt.glass, cloth: mt.cloth, art: mt.art }; for (const [k, v] of Object.entries(b.all())) { if (v.empty) continue; const m = new Mesh(v.build(), mats[k as keyof typeof mats]); m.castShadow = shadow && k !== 'glass' && k !== 'art' && (k !== 'wood' || all) && !(simple && (k === 'trim' || k === 'stone' || k === 'wood')); /* small parts throw no shadow on phones */ m.receiveShadow = true; g.add(m); } };
     for (const [, list] of [...groups].sort((a, b) => a[0] - b[0])) { const b = new TownBuilders(); for (const p of list) { buildHouse(b, p); if (++n % 7 === 0) await step(); } add(b, this.near, true); await step(); }
     const cells = new Map<string, typeof back>(); for (const p of back) { const k = `${Math.floor(p.x / 160)},${Math.floor(p.z / 160)}`; (cells.get(k) ?? cells.set(k, []).get(k)!).push(p); }
     for (const list of cells.values()) { const b = new TownBuilders(); for (const p of list) buildHouse(b, p); add(b, this.far, this.q.name === 'ultra'); await step(); }
-    const extra = new TownBuilders(); this.alley(extra); this.bridge(extra, mt); this.squareDressing(extra); add(extra, this.near, true); this.bunting(mt); this.terrain(mt); this.decor.gates();
+    const extra = new TownBuilders(); this.alley(extra); this.bridge(extra, mt); this.squareDressing(extra); add(extra, this.near, true, true); this.bunting(mt); this.terrain(mt); this.decor.gates();
   }
   private alley(b: TownBuilders) {
     const t = this.track, w = b.wall, [a, e] = t.cutOpen; w.useY = true;
@@ -96,7 +96,7 @@ export class World {
     const t = this.track, z = t.zones.find((q) => q.zone === 'bridge')!, a = z.from + 2, e = z.to - 4, s = b.stone; s.m.identity(); s.useY = false; s.color(0xf2e8d8); const water = t.main.at((a + e) / 2).y - 11;
     for (const sd of [1, -1]) for (let q = a; q < e; q += 2) { const hw = (k: number) => t.main.at(k).hw, P = (k: number, o: number, y: number) => t.point(k, sd * (hw(k) + o), y), q1 = Math.min(q + 2, e), f = (A: Vector3, B: Vector3, C: Vector3, D: Vector3) => (sd < 0 ? s.quad(A, B, C, D) : s.quad(B, A, D, C)); f(P(q, 0.05, -0.3), P(q, 0.05, 1.0), P(q1, 0.05, 1.0), P(q1, 0.05, -0.3)); f(P(q, -0.03, 1.0), P(q, 0.6, 1.0), P(q1, 0.6, 1.0), P(q1, -0.03, 1.0)); f(P(q, -0.03, 1.0), P(q, -0.03, 1.14), P(q1, -0.03, 1.14), P(q1, -0.03, 1.0)); f(P(q, -0.03, 1.14), P(q, 0.6, 1.14), P(q1, 0.6, 1.14), P(q1, -0.03, 1.14)); }
     // arches seen from the sides
-    const mid = t.main.at((a + e) / 2), L = e - a, n = 6, w = L / n; for (const sd of [1, -1]) { const p0 = t.point(sd > 0 ? a : e, sd * (t.main.at((a + e) / 2).hw + 0.6)), m = new Matrix4().makeRotationY(mid.h + sd * Math.PI / 2).setPosition(p0.x, water, p0.z); const ya = t.main.at(sd > 0 ? a : e).y - water + 1, yb = t.main.at(sd > 0 ? e : a).y - water + 1; void ya; s.m.copy(m); const sh = new Shape([new Vector2(0, -2), new Vector2(-L * 1, -2), new Vector2(-L, yb), new Vector2(0, ya)].map((v) => new Vector2(-v.x, v.y))); for (let i = 0; i < n; i++) { const hole = archPath(i * w + 1.8, -1.5, w - 3.6, 9.4, 6, 10); sh.holes.push(hole); s.rim(hole.getPoints(10), -14, 0, true); } s.shape(sh, 0, 10); for (let i = 1; i < n; i++) s.box(i * w - 1.7, -2, 0, 3.4, 6.5, 2.2, 'kb'); }
+    const mid = t.main.at((a + e) / 2), L = e - a, n = 6, w = L / n; for (const sd of [1, -1]) { const p0 = t.point(sd > 0 ? e : a, sd * (t.main.at((a + e) / 2).hw + 0.6)), m = new Matrix4().makeRotationY(mid.h + sd * Math.PI / 2).setPosition(p0.x, water, p0.z); const ya = t.main.at(sd > 0 ? e : a).y - water + 1, yb = t.main.at(sd > 0 ? a : e).y - water + 1; s.m.copy(m); const sh = new Shape([new Vector2(0, -2), new Vector2(-L * 1, -2), new Vector2(-L, yb), new Vector2(0, ya)].map((v) => new Vector2(-v.x, v.y))); for (let i = 0; i < n; i++) { const hole = archPath(i * w + 1.8, -1.5, w - 3.6, 9.4, 6, 10); sh.holes.push(hole); s.rim(hole.getPoints(10), -14, 0, true); } s.shape(sh, 0, 10); for (let i = 1; i < n; i++) s.box(i * w - 1.7, -2, 0, 3.4, 6.5, 2.2, 'kb'); }
     s.m.identity();
     const wm = new Mesh(new PlaneGeometry(1400, 150), mt.water); wm.rotation.set(-Math.PI / 2, 0, 0); const wg = new Group(); wg.add(wm); wg.rotation.y = mid.h; wg.position.set(mid.x, water, mid.z); wm.receiveShadow = true; this.near.add(wg);
     for (const sd of [1, -1]) for (let q = a + 9, i = 0; q < e - 4; q += 17, i++) { const p = t.point(q, sd * (t.main.at(q).hw + 0.32)); s.m.makeRotationY(t.main.at(q).h).setPosition(p); s.box(-0.55, 0.9, -0.55, 1.1, 1.0, 1.1, 'b'); s.box(-0.68, 1.9, -0.68, 1.36, 0.16, 1.36, ''); this.statues.push({ p: p.clone().add(V(0, 2.06, 0)), h: t.main.at(q).h - sd * Math.PI / 2, k: (i + (sd > 0 ? 0 : 1)) % 2 }); } s.m.identity();
@@ -124,12 +124,15 @@ export class World {
   private hs = (() => { const r = rng(3); return Array.from({ length: 14 }, () => [r() * 6.28, 0.6 + r() * 1.6, r()]); })(); private bz: { a: number; e: number } | null = null;
   landY(x: number, z: number) {
     const t = this.track; if (!this.bz) { const b = t.zones.find((q) => q.zone === 'bridge')!; this.bz = { a: b.from, e: b.to }; } const mid = t.main.at(640), bm = t.main.at((this.bz.a + this.bz.e) / 2), m = t.main.project(x, z), q = t.main.at(m.s), dist = m.dist; let y = q.y - 2.2 - Math.min(dist, 60) * 0.02; const dx = x - bm.x, dz = z - bm.z, al = dx * Math.sin(bm.h) + dz * Math.cos(bm.h), riv = smooth(0, 1, 1 - Math.max(0, Math.abs(al) - 58) / 18);
-    let hill = 0; const a = Math.atan2(x - mid.x, z - mid.z); for (const h of this.hs) hill += Math.max(0, Math.sin(a * h[1] * 2 + h[0])) * h[2]; hill = Math.max(0, dist - 170) * 0.16 * (0.35 + hill * 0.13); y += hill * (1 - riv); return { y: y * (1 - riv) + (bm.y - 16) * riv, riv, dist, d: m.d, s: m.s, al };
+    let hill = 0; const a = Math.atan2(x - mid.x, z - mid.z); for (const h of this.hs) hill += Math.max(0, Math.sin(a * h[1] * 2 + h[0])) * h[2]; hill = Math.max(0, dist - 170) * 0.16 * (0.35 + hill * 0.13); y += hill * smooth(62, 250, Math.abs(al)); return { y: y * (1 - riv) + (bm.y - 16) * riv, riv, dist, d: m.d, s: m.s, al };
   }
   private terrain(mt: Materials) {
-    const t = this.track, g = new PlaneGeometry(1900, 2300, 120, 150); g.rotateX(-Math.PI / 2); const p = g.attributes.position as BufferAttribute, mid = t.main.at(640);
+    const t = this.track, k0 = this.q.name === 'light' || this.q.name === 'dev' ? 0.55 : 1, g = new PlaneGeometry(1900, 2300, Math.round(120 * k0), Math.round(150 * k0)); g.rotateX(-Math.PI / 2); const p = g.attributes.position as BufferAttribute, mid = t.main.at(640);
     for (let i = 0; i < p.count; i++) { const x = p.getX(i) + mid.x, z = p.getZ(i) + mid.z; p.setXYZ(i, x, this.landY(x, z).y, z); }
     g.computeVertexNormals(); const m = new MeshStandardNodeMaterial(), P = (positionWorld as N).xz as N, n = (k: number) => texture(mt.noise, P.mul(1 / k)) as N, big = n(310), mid2 = n(74), fine = n(3.1), gr = n(17); const grass = blend(color(0x4d5a2a), color(0x7c7a3c), big.r) as N, field = blend(grass, color(0x9a8448), smoothstep(0.52, 0.6, big.b)) as N; m.colorNode = blend(field, color(0x323d1f), (smoothstep(0.35, 0.8, mid2.g) as N).mul(0.55)).mul((fine.a as N).mul(0.35).add(0.72)).mul((gr.b as N).mul(0.4).add(0.8)); { const S = mt.season.at() as N, c = m.colorNode as N, l = c.dot(vec3(0.3, 0.6, 0.1)) as N; let q: N = blend(c, vec3(0.2, 0.34, 0.07).mul(l.mul(5.4)), S.b.mul(0.75)); q = blend(q, vec3(0.5, 0.26, 0.08).mul(l.mul(4.6)), S.g.mul(0.8)); m.colorNode = blend(q, SNOW, smoothstep(0.1, 0.5, S.r.sub((gr.b as N).mul(0.32)))); }
+    { // woods and hedges on the hills, so that they do not look like empty sheets
+      const wood = smoothstep(0.5, 0.545, big.g.mul(0.62).add(mid2.r.mul(0.34)).add((gr.g as N).mul(0.12))) as N, lines = (smoothstep(0.035, 0.0, (big.r.mul(9).fract() as N).sub(0.5).abs()) as N).mul(smoothstep(0.42, 0.6, gr.r)) as N, S = mt.season.at() as N, crown = (fine.g as N).mul(0.9).add((fine.r as N).mul(0.5)).add(0.25) as N;
+      const leafy = blend(blend(vec3(0.05, 0.085, 0.035), vec3(0.3, 0.13, 0.03), S.g.mul(0.85)), vec3(0.075, 0.105, 0.11), S.r) as N; m.colorNode = blend(m.colorNode, leafy.mul(crown).add(SNOW.mul(S.r.mul(0.16))), (maxN as N)(wood.mul(0.92), lines.mul(0.75))); }
     m.roughness = 1; const k = new Mesh(g, m); k.receiveShadow = true; this.far.add(k);
   }
   /** Photoscanned trees as camera-facing cards with baked normals. They stay at least 20 m from the road. */
@@ -152,13 +155,13 @@ export class World {
   }
   /** true while the crowd is built: hundreds of people stand close together at the finish, so they switch to the light version sooner. */
   private people = false;
-  private lod(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near) { const people = this.people, light = this.q.name === 'light', dev = this.q.name === 'dev' || light, u = this.q.name === 'ultra', l = new Lod(parts, ms, (p) => (mat?.(p) ?? this.mt.season.dress(p.material)) as never, into, { shadow, near: people ? (dev ? 9 : u ? 18 : 12) : dev ? 13 : u ? 40 : 24, org: people, keep: people && u ? 0.16 : 0.1, farShadow: u || !people, far: ms.length < 3 ? 900 : Math.min(this.q.drawDistance, light ? 180 : dev ? 120 : u ? 380 : 230) }); this.lods.push(l); return l; }
+  private lod(parts: Part[], ms: Matrix4[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null, into: Group = this.near) { const people = this.people, light = this.q.name === 'light', dev = this.q.name === 'dev' || light, u = this.q.name === 'ultra', l = new Lod(parts, ms, (p) => (mat?.(p) ?? this.mt.season.dress(p.material)) as never, into, { shadow, near: people ? (dev ? 9 : u ? 18 : 12) : dev ? 13 : u ? 40 : 24, org: people, keep: people && u ? 0.16 : people && light ? 0.055 : 0.1, farShadow: u || !people, far: ms.length < 3 ? 900 : Math.min(this.q.drawDistance, light ? 180 : dev ? 120 : u ? 380 : 230) }); this.lods.push(l); return l; }
   /** Splits a long list along the track so that far groups are culled. */
   spread(parts: Part[], items: { s: number; m: Matrix4 }[], shadow = true, mat?: (p: Part) => MeshStandardNodeMaterial | null) { const g = new Map<number, Matrix4[]>(); for (const i of items) { const k = Math.floor(i.s / 180); (g.get(k) ?? g.set(k, []).get(k)!).push(i.m); } for (const l of g.values()) this.inst(parts, l, shadow, mat); }
   at(s: number, d: number, rot = 0, sc = 1, up = 0) { const p = this.track.point(s, d, up); return new Matrix4().compose(p, new Quaternion().setFromAxisAngle(UP, this.track.main.at(s).h + rot), V(sc, sc, sc)); }
 
   async buildLandmarks(a: Assets) {
-    const t = this.track, e = t.main.at(t.main.length), b0 = t.main.at(0), put = async (n: string, x: number, y: number, z: number, h: number, shadow = true) => { const parts = await a.model(n), g = new Group(); for (const p of parts) { const m = new Mesh(p.geometry, this.mt.season.dress(p.material)); m.castShadow = shadow; m.receiveShadow = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = h; this.far.add(g); return g; };
+    const t = this.track, e = t.main.at(t.main.length), b0 = t.main.at(0), put = async (n: string, x: number, y: number, z: number, h: number, shadow = true) => { const low = this.q.name === 'light' || this.q.name === 'dev', all = await a.model(n), parts = low ? simpler(all, 0.6) : all, g = new Group(); for (const p of parts) { const m = new Mesh(p.geometry, this.mt.season.dress(p.material)); m.castShadow = shadow && !low; m.receiveShadow = true; g.add(m); } g.position.set(x, y, z); g.rotation.y = h; this.far.add(g); return g; };
     const f = (s: { x: number; z: number; h: number }, fw: number, l: number) => [s.x + Math.sin(s.h) * fw + Math.cos(s.h) * l, s.z + Math.cos(s.h) * fw - Math.sin(s.h) * l];
     const [cx, cz] = f(e, 26, 0), [kx, kz] = f(b0, -48, 6), [tx, tz] = f(e, 8, 24);
     await Promise.all([put('church', cx, e.y - 0.4, cz, e.h + Math.PI), put('cathedral', kx, b0.y - 1.5, kz, b0.h), put('clocktower', tx, e.y - 0.3, tz, e.h + Math.PI), put('balloon', bx(t, 860, 120)[0], t.main.at(860).y + 62, bx(t, 860, 120)[1], 0.4, false).then((g) => { this.balloon = g; })]);
@@ -184,7 +187,7 @@ export class World {
     for (const [k, parts] of [statue1, statue2].entries()) this.inst(parts, this.statues.filter((q) => q.k === k).map((q) => new Matrix4().compose(q.p, new Quaternion().setFromAxisAngle(UP, q.h), V(1, 1, 1))));
     this.inst(horse, [this.at(1196, -21, rot(-1), 1, 0)]); this.inst(carriage, [this.at(1158, -20, 0.5)]);
     // goods on the stalls
-    const apple = await a.model('apple'), ap: Matrix4[] = []; for (const p of race.props) if (p.kind === 'stall') { const q = p.body.rotation(), qq = new Quaternion(q.x, q.y, q.z, q.w); for (let i = 0; i < 46; i++) { const l = V(-0.95 + r() * 1.9, -0.05 + r() * 0.1, 0.35 + r() * 0.5).applyQuaternion(qq).add(p.p0); ap.push(new Matrix4().compose(l, new Quaternion().setFromAxisAngle(V(r(), r(), r()).normalize(), r() * 6), V(1.5, 1.5, 1.5))); } } this.inst(apple, ap, false);
+    const apple = await a.model('apple'), ap: Matrix4[] = []; for (const p of race.props) if (p.kind === 'stall') { const q = p.body.rotation(), qq = new Quaternion(q.x, q.y, q.z, q.w); for (let i = 0; i < 46; i++) { const l = V(-0.95 + r() * 1.9, -0.05 + r() * 0.1, 0.35 + r() * 0.5).applyQuaternion(qq).add(p.p0); ap.push(new Matrix4().compose(l, new Quaternion().setFromAxisAngle(V(r(), r(), r()).normalize(), r() * 6), V(1.5, 1.5, 1.5))); } } this.spread(simpler(apple, 0.6), ap.map((m) => ({ s: t.main.project(m.elements[12], m.elements[14]).s, m })), false);
     await this.buildPickups(a, race);
   }
   nearCut(s: number, sd: number) { const p = this.track.point(s, sd * this.track.main.at(s).hw), c = this.track.cut.project(p.x, p.z); return Math.abs(c.d) < SHORTCUT.hw + 1.2; }
@@ -205,7 +208,7 @@ export class World {
     await Promise.all(names.map(async (n, i) => { const parts = await a.model(n); this.people = true; this.spread(parts, lists[i], this.q.name !== 'dev' && this.q.name !== 'light', crowdMaterial); this.people = false; }));
     this.inst(await a.model('p_accordion'), [this.at(724, -4.5, Math.PI / 2), this.at(30, -7.4, Math.PI / 2)]); this.inst(await a.model('dog'), [this.at(131, 5.6, -1.9), this.at(727.5, -4.9, 1.4), this.at(1060, -6, 1.2)]);
     // pigeons that take off when the cart comes
-    const parts = await a.model('pigeon'), P: Vector3[] = []; for (const [s, d] of [[52, 0], [232, -1], [610, 2], [850, -2], [1150, 3]]) for (let i = 0; i < 9; i++) P.push(t.point(s + r() * 5, d + (r() - 0.5) * 5)); const mesh = this.inst(parts, P.map((p) => new Matrix4().makeTranslation(p.x, p.y, p.z)), false, undefined, this.near, true); for (const m of mesh) m.frustumCulled = false; this.pigeons = { mesh, p: P, v: P.map(() => V(0, 0, 0)), t: P.map(() => -1) };
+    const parts = simpler(await a.model('pigeon'), 0.22), P: Vector3[] = []; for (const [s, d] of [[52, 0], [232, -1], [610, 2], [850, -2], [1150, 3]]) for (let i = 0; i < 9; i++) P.push(t.point(s + r() * 5, d + (r() - 0.5) * 5)); const mesh = this.inst(parts, P.map((p) => new Matrix4().makeTranslation(p.x, p.y, p.z)), false, undefined, this.near, true); for (const m of mesh) m.frustumCulled = false; this.pigeons = { mesh, p: P, v: P.map(() => V(0, 0, 0)), t: P.map(() => -1) };
   }
 
   // ---------------------------------------------------------------- per frame
@@ -218,7 +221,7 @@ export class World {
     for (const l of this.lods) l.update(eye);
     if (race) { this.syncProps(race); race.pickups.forEach((p, i) => { const g = this.pickupMeshes[i]; if (g) g.visible = !p.taken && Math.abs(p.def.s - race.progress) < 190; }); this.setTram(race.tram.active, race.tram.p, race.tram.h); }
     if (this.balloon) { this.balloon.position.y += Math.sin(time * 0.3) * 0.004; this.balloon.rotation.y += dt * 0.03; }
-    const g = this.pigeons; if (g) { let ch = false; g.p.forEach((p, i) => { if (g.t[i] < 0) { if (p.distanceToSquared(focus) < 110) { g.t[i] = 0; const a = i * 2.4; g.v[i].set(Math.cos(a) * 4, 4.5 + (i % 5) * 0.6, Math.sin(a) * 4); } return; } if (g.t[i] > 6) return; g.t[i] += dt; p.addScaledVector(g.v[i], dt); this.qq.setFromAxisAngle(UP, Math.atan2(g.v[i].x, g.v[i].z)); this.mm.compose(p, this.qq, this.one); this.mm.multiply(new Matrix4().makeRotationZ(Math.sin(g.t[i] * 34 + i) * 0.7)); for (const m of g.mesh) m.setMatrixAt(i, this.mm); ch = true; }); if (ch) for (const m of g.mesh) m.instanceMatrix.needsUpdate = true; }
+    const g = this.pigeons; if (g) { let ch = false; const seen = g.p.some((p) => p.distanceToSquared(eye) < 12000); for (const m of g.mesh) m.visible = seen; g.p.forEach((p, i) => { if (g.t[i] < 0) { if (p.distanceToSquared(focus) < 110) { g.t[i] = 0; const a = i * 2.4; g.v[i].set(Math.cos(a) * 4, 4.5 + (i % 5) * 0.6, Math.sin(a) * 4); } return; } if (g.t[i] > 6) return; g.t[i] += dt; p.addScaledVector(g.v[i], dt); this.qq.setFromAxisAngle(UP, Math.atan2(g.v[i].x, g.v[i].z)); this.mm.compose(p, this.qq, this.one); this.mm.multiply(new Matrix4().makeRotationZ(Math.sin(g.t[i] * 34 + i) * 0.7)); for (const m of g.mesh) m.setMatrixAt(i, this.mm); ch = true; }); if (ch) for (const m of g.mesh) m.instanceMatrix.needsUpdate = true; }
   }
   setTram(on: boolean, p: Vector3, h: number) { this.tram.visible = on; if (on) { this.tram.position.copy(p); this.tram.rotation.y = h + Math.PI; } }
   /** Puts crates, barrels and cones back for the next race. */
