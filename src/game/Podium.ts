@@ -23,5 +23,6 @@ export class Podium {
   /** place 0 = standing next to the podium. */
   fill(list: { src: Group; place: number }[]) { this.clear(); for (const q of list) { const rig = new AvatarRig(q.src); rig.root.traverse((o) => { const m = o as Mesh; if (m.isMesh) m.material = Array.isArray(m.material) ? m.material.map((k) => this.lit(k)) : this.lit(m.material); }); const [x, y, z] = [[0.62, 0, 1.75], [0, 0.98, 0], [1.22, 0.65, 0], [-1.22, 0.43, 0]][q.place]; rig.root.position.set(x, y, z); this.root.add(rig.root); this.rigs.push({ rig, place: q.place, seed: q.place * 1.7 }); } this.root.visible = true; }
   clear() { for (const r of this.rigs) r.rig.root.removeFromParent(); this.rigs = []; this.root.visible = false; }
-  update(dt: number, time: number) { if (this.root.visible) for (const r of this.rigs) { const k = r.place === 1 ? 1 : r.place ? 0.5 + 0.5 * Math.sin(time * 0.8 + r.seed) : 0; r.rig.stand({ run: 0, phase: 0, reach: 0, cheer: Math.max(0, k), time: time + r.seed }, dt); } }
+  update(dt: number, time: number) { if (this.root.visible) for (const r of this.rigs) { // the winner jumps, second place pumps a fist and claps, third waves, the rest applaud now and then
+      const t = time + r.seed, part = Math.floor(t / 5) % 2, wave = Math.sin((t * Math.PI) / 2.5) ** 2, k = r.place === 1 ? 1 : Math.min(1, wave * 2.2) * (r.place || part ? 1 : 0); r.rig.stand({ run: 0, phase: 0, reach: 0, cheer: k, mood: r.place === 1 ? 0 : r.place === 2 ? 1 + part : r.place === 3 ? 3 - part : 2, time: t }, dt); } }
 }
