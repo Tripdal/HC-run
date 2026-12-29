@@ -40,11 +40,12 @@ export class CartView {
     if (this.rig) { const st = Math.min(1, f.lean.reduce((a, v, i) => a + (i % 2 ? 0 : Math.abs(v)), 0) * 3); this.panic += ((f.anim === ANIM.panic ? 1 : 0) - this.panic) * Math.min(1, dt * 6); if (f.doll.length) this.rig.ragdoll(f.doll, this.cart, dt); else this.rig.sit(this.cart, { anim: f.anim, steer: f.steer, panic: this.panic, speed: f.speed, lean: (f.lean[0] ?? 0) * 0.6, time: this.time, items: f.items.length, ...this.forces(f, dt) }, dt, SEAT); void st; }
     this.lastPos.copy(f.p);
   }
-  private was = { v: 0, h: 0, vy: 0, on: false }; private felt = { acc: 0, lat: 0, jolt: 0 };
+  private was = { v: 0, h: 0, vy: 0, quiet: 0.6 }; private felt = { acc: 0, lat: 0, jolt: 0 };
   /** What the driver feels, from the movement of the cart alone, so ghosts and replays move like the live race. */
   private forces(f: Frame, dt: number) {
     const w = this.was, o = this.felt, h = 2 * Math.atan2(f.q.y, f.q.w), jump = f.p.distanceToSquared(this.lastPos) > 9; if (dt < 1e-4) return o; let dh = h - w.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); const vy = (f.p.y - this.lastPos.y) / dt, lim = (x: number, m: number) => Math.max(-m, Math.min(m, x)), k = Math.min(1, dt * 22);
-    if (jump || !w.on) { o.acc = o.lat = o.jolt = 0; w.vy = 0; } else { const smooth = w.vy + (vy - w.vy) * Math.min(1, dt * 30); o.acc += (lim((f.speed - w.v) / dt, 16) - o.acc) * k; o.lat += (lim((dh / dt) * f.speed, 14) - o.lat) * k; o.jolt += (lim((smooth - w.vy) / dt, 45) - o.jolt) * Math.min(1, dt * 40); w.vy = smooth; } w.v = f.speed; w.h = h; w.on = true; return o;
+    if (jump) w.quiet = 0.3; w.quiet -= dt; if (w.quiet > 0) { // the cart was just put on the ground
+      o.acc = o.lat = o.jolt = 0; w.vy = 0; } else { const smooth = w.vy + (vy - w.vy) * Math.min(1, dt * 30); o.acc += (lim((f.speed - w.v) / dt, 16) - o.acc) * k; o.lat += (lim((dh / dt) * f.speed, 14) - o.lat) * k; o.jolt += (lim((smooth - w.vy) / dt, 45) - o.jolt) * Math.min(1, dt * 40); w.vy = smooth; } w.v = f.speed; w.h = h; return o;
   }
 }
 void Quaternion; void MeshBasicNodeMaterial; void AdditiveBlending; void vec4;

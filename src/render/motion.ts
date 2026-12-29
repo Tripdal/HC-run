@@ -7,8 +7,8 @@ export const hump = (x: number, a: number, b: number, c: number, d: number) => e
 export class Spring {
   x: number; v = 0; private f: number; private z: number;
   constructor(f: number, z: number, x = 0) { this.f = f; this.z = z; this.x = x; }
-  /** `push` is an acceleration from outside, for example a bump. */
-  step(target: number, dt: number, push = 0): number { const w = this.f * 2 * Math.PI, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; for (let i = 0; i < n; i++) { this.v += (w * w * (target - this.x) - 2 * this.z * w * this.v + push) * h; this.x += this.v * h; } return this.x; }
+  /** `push` is an acceleration from outside, for example a bump; the spring never goes beyond `limit`. */
+  step(target: number, dt: number, push = 0, limit = Infinity): number { const w = this.f * 2 * Math.PI, n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n; for (let i = 0; i < n; i++) { this.v += (w * w * (target - this.x) - 2 * this.z * w * this.v + push) * h; this.x += this.v * h; if (Math.abs(this.x) > limit) { this.x = Math.sign(this.x) * limit; this.v = 0; } } return this.x; }
   set(x: number) { this.x = x; this.v = 0; }
 }
 

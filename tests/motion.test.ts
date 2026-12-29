@@ -7,3 +7,4 @@ describe('movement of people', () => {
   it('a running step has no jumps and stays above the ground', () => { let a = runStep(0, 0.4, 0.3); for (let i = 1; i <= 400; i++) { const b = runStep(i / 400, 0.4, 0.3); expect(Math.abs(b.z - a.z)).toBeLessThan(0.03); expect(Math.abs(b.y - a.y)).toBeLessThan(0.03); expect(Math.abs(b.pitch - a.pitch)).toBeLessThan(0.08); expect(b.y).toBeGreaterThan(-0.001); a = b; } });
   it('a jump starts and ends on the ground', () => { expect(jump(0).hip).toBeCloseTo(0); expect(jump(0.999).feet).toBe(0); expect(jump(0.42).feet).toBeGreaterThan(0.15); expect(hump(0.5, 0, 0.2, 0.8, 1)).toBe(1); });
 });
+it('a spring with a limit never goes beyond it', () => { const s = new Spring(1.7, 0.45); for (let i = 0; i < 200; i++) expect(Math.abs(s.step(0, 1 / 60, i < 60 ? 400 : -400, 0.42))).toBeLessThanOrEqual(0.42); });
