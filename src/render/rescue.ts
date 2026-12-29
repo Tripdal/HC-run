@@ -17,7 +17,7 @@ let hiddenAt = -1e9, busy = false; document.addEventListener('visibilitychange',
 export function rescue(now: Mode, why: string, giveUp: () => void) {
   if (busy) return; busy = true; const back = document.hidden || performance.now() - hiddenAt < 4000, m = back ? now : easier(now, touch());
   localStorage.setItem('cc.problem', `${now.gl ? 'WebGL' : 'WebGPU'} ${now.q}: ${why.slice(0, 120)}`); if (!m) { giveUp(); return; }
-  if (!back) { localStorage.setItem('cc.quality', m.q); if (m.gl) localStorage.setItem('cc.gl', '1'); sessionStorage.setItem('cc.rescued', '1'); }
+  if (!back) { localStorage.setItem('cc.quality', m.q); localStorage.setItem('cc.rescuedAt', String(Date.now())); if (m.gl) localStorage.setItem('cc.gl', '1'); sessionStorage.setItem('cc.rescued', '1'); }
   const go = () => { const u = new URL(location.href); if (!back) { u.searchParams.delete('q'); u.searchParams.delete('gl'); } location.replace(u.href); }; if (document.hidden) document.addEventListener('visibilitychange', go, { once: true }); else setTimeout(go, 50);
 }
 

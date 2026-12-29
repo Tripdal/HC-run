@@ -2,13 +2,13 @@ import { Stage } from './game/Stage.ts';
 import { Race, initPhysics, DT } from './sim/Race.ts';
 import { Bot } from './sim/Bot.ts';
 import { CartView } from './render/CartView.ts';
-import { QUALITY, pickQuality } from './render/quality.ts';
+import { pickQuality, qualityFor } from './render/quality.ts';
 import { emptyFrame } from './sim/Recording.ts';
 import { towerPoses } from './sim/Tower.ts';
 import { ITEMS } from './config/items.ts';
 /** Test bench: ?s=<metres>&items=a,b&avatar=id renders one moment. Used for screenshots only. */
 export async function lab(host: HTMLElement) {
-  const q = new URLSearchParams(location.search), stage = new Stage(QUALITY[pickQuality()], host); await initPhysics(); await stage.init(); const race = new Race(stage.track); await stage.loadFirst(race); if (q.get('rest') !== '0') await stage.loadRest();
+  const q = new URLSearchParams(location.search), stage = new Stage(qualityFor(pickQuality()), host); await initPhysics(); await stage.init(); const race = new Race(stage.track); await stage.loadFirst(race); if (q.get('rest') !== '0') await stage.loadRest();
   const view = new CartView(stage.models).addTo(stage.scene); view.setAvatar(await stage.avatarScene(`/avatars/${q.get('avatar') ?? 'default_m1'}.glb`), await stage.assets.model('pan'));
   const f = emptyFrame(), bot = new Bot({ seed: 3, want: +(q.get('want') ?? 4), pick: 5, skill: 0.95, maxSpeed: 19, shortcut: q.has('cut'), pan: 0.9 }); race.started = true; let n = 0; const until = +(q.get('s') ?? 60);
   while (race.progress < until && n++ < 9000) { race.step(bot.drive(race)); race.events.length = 0; }

@@ -5,7 +5,7 @@ import { Avatars } from './Avatars.ts';
 import { Podium } from './Podium.ts';
 import { heading, Replay } from './Replay.ts';
 import { effect } from './Effects.ts';
-import { QUALITY, pickQuality } from '../render/quality.ts';
+import { pickQuality, qualityFor } from '../render/quality.ts';
 import { CartView } from '../render/CartView.ts';
 import { initPhysics, Race } from '../sim/Race.ts';
 import { bestCrash } from '../sim/Recording.ts';
@@ -18,7 +18,7 @@ import * as api from '../net/api.ts';
 /** /screen: QR code, live leaderboard, replays of the best runs and crashes, podium. Runs unattended. */
 export class BigScreen {
   stage: Stage; private avs!: Avatars; private podium!: Podium; private view!: CartView; private race!: Race; private rep: Replay | null = null; private t = 0; private show: 'podium' | 'replay' = 'podium'; private host: HTMLElement; private list = h('div'); private cap = h('div.cap.fat'); private rows: api.BoardRow[] = []; private turn = 0; private busy = false; private podKey = ''; private sound = new Sound(); paused = false; restReady = false; state = 'load'; private off = h('p.notice.hide', null, t('boardOffline'));
-  constructor(host: HTMLElement) { this.host = host; const q = new URLSearchParams(location.search), l = q.get('lang') ?? localStorage.getItem('cc.lang'); if (l === 'en' || l === 'cs') setLang(l); document.documentElement.lang = getLang(); document.body.classList.add('big'); this.stage = new Stage(QUALITY[pickQuality()], host); }
+  constructor(host: HTMLElement) { this.host = host; const q = new URLSearchParams(location.search), l = q.get('lang') ?? localStorage.getItem('cc.lang'); if (l === 'en' || l === 'cs') setLang(l); document.documentElement.lang = getLang(); document.body.classList.add('big'); this.stage = new Stage(qualityFor(pickQuality()), host); }
   async boot() {
     const load = h('div#load', null, title(), h('p', { style: 'margin:0' }, t('loading'))); this.host.append(load); const st = this.stage; await Promise.all([initPhysics(), st.init()]); this.race = new Race(st.track); this.avs = new Avatars(st, await api.avatars()); await st.loadFirst(this.race); this.view = new CartView(st.models).addTo(st.world.root); this.podium = new Podium(st.track, st.world.root);
     const url = location.origin + location.pathname.replace(/screen\/?$/, ''), img = await QRCode.toDataURL(url, { margin: 1, scale: 10, color: { dark: '#1d1a17', light: '#ffffff' } }); this.host.append(h('div.layer.screen', null, h('aside', null, title(), this.list, this.off, h('div.scan', null, h('img', { src: img, alt: 'QR' }), h('div', null, h('h2', null, t('screenTitle')), h('p', null, t('screenSub')), h('p.url', null, url.replace(/^https?:\/\//, '').replace(/\/$/, ''))))), this.cap));

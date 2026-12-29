@@ -33,7 +33,7 @@ export class Post {
     };
     const blur = (x: N): N => (q.motionBlur && vel ? (motionBlur(rtt(x) as N, clampV(vel.rg.mul(this.uBlur)) as N, int(q.name === 'ultra' ? 12 : 7)) as N) : x);
     const make = (o: N) => { const p = new RenderPipeline(renderer); p.outputColorTransform = false; p.outputNode = (q.taa || q.name === 'dev' ? grade(o) : fxaa(grade(o))) as N; return p; };
-    this.main = make(blur(c)); if (q.name !== 'dev' && q.name !== 'light') this.cine = make(dof(blur(c), viewZ, this.uFocus as N, this.uFocal as N, this.uBokeh as N)); void uv;
+    this.main = make(blur(c)); if (q.focus) this.cine = make(dof(blur(c), viewZ, this.uFocus as N, this.uFocal as N, this.uBokeh as N)); void uv;
   }
   /** Call after a camera cut: no blur and no history between two different shots. */
   cutFrames = 0; /** strength of the sun, for the light shafts */ sunK = 1;

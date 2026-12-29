@@ -1,3 +1,4 @@
+import { pixelRange, Sharpness } from '../render/sharpness.ts';
 import { ACESFilmicToneMapping, Color, DirectionalLight, HemisphereLight, NoColorSpace, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGPURenderer, type Group, type Texture } from 'three/webgpu';
 import { asin, atan, cameraPosition, clamp, dot, float, mix, normalize, positionWorld, positionWorldDirection, pow, smoothstep, texture, uniform, vec2, vec3, fog as fogFn, vec4 } from 'three/tsl';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
@@ -28,7 +29,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
 /** Renderer, scene, light and town. Shared by the game and the big screen. */
 export class Stage {
-  renderer!: WebGPURenderer; scene = new Scene(); cam = new PerspectiveCamera(60, 1, 0.12, 1600); q: Quality; track = new Track(); assets!: Assets; mats = new Materials(this.track); world: World; climate!: Climate; private amb = new HemisphereLight(0xffe2c4, 0xffe2c4, 0.12); post!: Post; fx!: Fx; rig: CameraRig; sun = new DirectionalLight(0xffd3a0, 6.2); private csm: CSMShadowNode | null = null; private csmFov = 0; models = new Map<ItemId, Part[]>(); time = 0; backend = ''; scale = 1; private host: HTMLElement; private ro: (() => void) | null = null;
+  renderer!: WebGPURenderer; scene = new Scene(); cam = new PerspectiveCamera(60, 1, 0.12, 1600); q: Quality; track = new Track(); assets!: Assets; mats = new Materials(this.track); world: World; climate!: Climate; private amb = new HemisphereLight(0xffe2c4, 0xffe2c4, 0.12); post!: Post; fx!: Fx; rig: CameraRig; sun = new DirectionalLight(0xffd3a0, 6.2); private csm: CSMShadowNode | null = null; private csmFov = 0; models = new Map<ItemId, Part[]>(); time = 0; backend = ''; private host: HTMLElement; private ro: (() => void) | null = null;
   constructor(q: Quality, host: HTMLElement) { this.q = q; this.host = host; this.world = new World(this.track, q, this.mats); this.climate = new Climate(this.track, q.particles); this.scene.add(this.climate.fall); this.rig = new CameraRig(this.cam, this.track); }
 
   async init() {
@@ -41,7 +42,10 @@ export class Stage {
   /** Call after a rendered frame of the running game. */
   look(dt: number) { if (this.watch.check(this.renderer.domElement, dt)) this.fail('black picture'); }
   lookSoon() { this.watch.soon(); }
-  resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 3) > 1.5 ? this.q.pixelRatio * this.scale : Math.min(devicePixelRatio, this.q.pixelRatio) * this.scale); this.renderer.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.csmFov = 0; }
+  sharp = new Sharpness(1, 1); private screen = '';
+  /** Size of the drawn picture and speed, shown in the settings. */
+  picture() { const c = this.renderer.domElement; return `${c.width}×${c.height}${this.sharp.fps ? `, ${this.sharp.fps} fps` : ''}`; }
+  resize() { const w = this.host.clientWidth || innerWidth, h = this.host.clientHeight || innerHeight; const phone = matchMedia('(pointer: coarse)').matches, wish = phone ? (this.q.name === 'dev' ? 1.3 : 1.8) : this.q.pixelRatio, key = `${w} ${h} ${devicePixelRatio}`; if (key !== this.screen) { this.screen = key; this.sharp = new Sharpness(...pixelRange(w, h, Math.min(devicePixelRatio, 3), wish, phone)); } this.renderer.setPixelRatio(this.sharp.ratio); this.renderer.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.csmFov = 0; }
   private light() {
     const s = this.sun, q = this.q; s.position.copy(SUN).multiplyScalar(140); s.castShadow = true; s.shadow.mapSize.set(q.shadowSize, q.shadowSize); s.shadow.bias = -0.00035; s.shadow.normalBias = 0.035; s.shadow.radius = 2.2; const c = s.shadow.camera, e = 34; c.left = c.bottom = -e; c.right = c.top = e; c.near = 1; c.far = 420; this.scene.add(s, s.target);
     if (q.cascades > 1) { this.csm = new CSMShadowNode(s, { cascades: q.cascades, maxFar: q.shadowFar, mode: 'practical', lightMargin: 120 }); this.csm.fade = true; (s.shadow as N).shadowNode = this.csm; } this.scene.add(this.amb);
