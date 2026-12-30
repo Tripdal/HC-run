@@ -60,7 +60,7 @@ export class Game {
   private quitBtn(on: boolean) { this.icons.firstElementChild!.classList.toggle('hide', !on); }
   private setUi(e: HTMLElement | null) { this.ui?.remove(); this.ui = e; if (e) this.host.append(e); }
   toMenu() {
-    this.fresh(); this.state = 'menu'; this.t = 0; this.quitBtn(false); this.hud.show(false); this.introUi?.remove(); if (this.sound.music) { this.sound.music.quiet = true; this.sound.music.energy = 0.05; } this.drawMenu(); void this.refresh(); void this.prepareGhosts();
+    this.fresh(); this.settle(); this.state = 'menu'; this.t = 0; this.quitBtn(false); this.hud.show(false); this.introUi?.remove(); if (this.sound.music) { this.sound.music.quiet = true; this.sound.music.energy = 0.05; } this.drawMenu(); void this.refresh(); void this.prepareGhosts();
   }
   private drawMenu() {
     if (this.state !== 'menu') return; const focus = document.activeElement instanceof HTMLInputElement, m = menu({ nick: this.nick, avatar: this.avatar, rival: this.rival, avatars: this.avs.drivers, rows: this.rows, challenge: this.challenge?.nick ?? null, note: this.saved ? t('gfxSaved') : null, help: t(this.ctl.last === 'touch' ? 'helpTouch' : this.ctl.last === 'pad' ? 'helpPad' : 'helpKeys') }, {
@@ -79,6 +79,10 @@ export class Game {
   private races = 0;
 
   // ------------------------------------------------------------ race
+  /** The cart starts half a metre above the road. In the menu it must already stand there: the picture would jump with every bounce. This race is never recorded. */
+  private settle() { const r = this.race, rest = { steer: 0, brake: false, push: false, hit: false }; for (let i = 0; i < 100; i++) r.step(rest); this.evI = r.events.length; this.capture(1); }
+  /** Where the driver's head normally is. Cameras look here, so that they do not copy every nod and hop. */
+  private seatHead() { return this.headTmp.set(0, 1.23, -0.31).applyQuaternion(this.frame.q).add(this.frame.p); }
   /** New simulation, same town. */
   private fresh() { const old = this.race; this.race = new Race(this.stage.track); if (old) old.dispose(); this.rec = new Recorder(this.race); this.evI = 0; this.acc = 0; this.after = 0; this.snap.clear(); this.leanPrev = []; this.run = null; this.runId = null; this.key = ''; this.rep = null; this.stage.fx.clear(); this.stage.world.resetProps(this.race); this.podium.clear(); this.scam?.hide(); this.ghosts.visible(false); this.ghosts.resetGaps(); this.view.root.visible = this.view.loose.visible = true; this.ctl.clear(); this.hud.reset(); this.hud.bare(false); this.month = 0; this.stage.post.useCine = false; this.setRes = null; this.res = null; this.capture(1); }
   async go() {
@@ -117,9 +121,9 @@ export class Game {
   /** One picture. `render` false lets tests run faster than the screen. */
   step(dt: number, render = true) {
     const st = this.stage, rig = st.rig, r = this.race, vh = () => heading(this.frame); this.t += dt; let focus = this.frame.p;
-    if (this.state === 'menu' || this.state === 'wait') { this.physics(dt); this.capture(1); this.frame.anim = ANIM.cheer; if (Math.sin(this.t * 0.5) < 0.35) this.frame.anim = ANIM.ride; this.view.apply(this.frame, dt); this.view.rig?.headPos(this.headTmp); rig.menu(this.headTmp, vh(), this.t, dt); st.post.useCine = st.q.name !== 'dev'; }
+    if (this.state === 'menu' || this.state === 'wait') { this.physics(dt); this.capture(clamp(this.acc / DT, 0, 1)); this.frame.anim = ANIM.cheer; if (Math.sin(this.t * 0.5) < 0.35) this.frame.anim = ANIM.ride; this.view.apply(this.frame, dt); rig.menu(this.seatHead(), vh(), this.t, dt); st.post.useCine = st.q.name !== 'dev'; }
     else if (this.state === 'intro') {
-      this.physics(dt); this.capture(1); this.frame.anim = this.t > INTRO - 1 ? ANIM.cheer : ANIM.ride; this.view.apply(this.frame, dt); this.view.rig?.headPos(this.headTmp); const cine = rig.intro(this.t, this.frame.p, vh(), this.headTmp, dt); st.post.useCine = cine; if (cine && !this.introUi?.querySelector('.name3d')) this.introUi?.append(h('div.name3d.fat', null, this.nick)); if (this.t < 2.4) focus = rig.cam.position.clone().setY(0);
+      this.physics(dt); this.capture(clamp(this.acc / DT, 0, 1)); this.frame.anim = this.t > INTRO - 1 ? ANIM.cheer : ANIM.ride; this.view.apply(this.frame, dt); const cine = rig.intro(this.t, this.frame.p, vh(), this.seatHead(), dt); st.post.useCine = cine; if (cine && !this.introUi?.querySelector('.name3d')) this.introUi?.append(h('div.name3d.fat', null, this.nick)); if (this.t < 2.4) focus = rig.cam.position.clone().setY(0);
       if (this.t >= INTRO) { this.state = 'count'; this.t = 0; this.counted = 4; rig.cut(); st.post.useCine = false; this.introUi?.remove(); this.introUi = null; this.hud.show(true, this.ctl.last === 'touch' || matchMedia('(pointer: coarse)').matches); this.quitBtn(true); this.ghosts.visible(true); this.ctl.recentre(); }
     } else if (this.state === 'count' || this.state === 'race') {
       if (this.state === 'count') { const c = 3 - Math.floor(this.t / 0.75); if (c < this.counted) { this.counted = c; if (c > 0) { this.hud.counter(String(c)); this.sound.tick(false); } else { this.hud.counter(t('go')); this.sound.tick(true); vibrate(60); this.state = 'race'; this.race.started = true; } } }
